@@ -64,6 +64,35 @@ test('frozen r37 schema 15 package rebuilds byte-for-byte', () => {
 });
 
 
+/* 254cc0fc changed the shared slider, tabs, gallery and lightbox output for every schema, which
+   is what broke the frozen rebuild above. Those behaviours belong to schema 17. */
+test('slider progress, the tab indicator, masonry and lightbox motion stay out of exports below schema 17', () => {
+  const build = (withAccordion: boolean) => {
+    const doc = current();
+    const slider = Core.N('slider'); slider.props.pagination = 'progress'; slider.children = [Core.N('box'), Core.N('box')];
+    const gallery = Core.N('gallery'); gallery.props.galleryLayout = 'masonry';
+    gallery.props.items = [{ src: 'https://cdn.example.com/a.jpg', alt: 'A' }];
+    const tabs = Core.N('tabs'); const panel = Core.N('box');
+    tabs.children = [panel]; tabs.props.items = [{ label: 'Overview', panelId: panel.id }];
+    doc.pages[0].tree = [slider, gallery, tabs, ...(withAccordion ? [Core.N('accordion')] : [])];
+    const result = createSitePackage({ document: doc, provenance });
+    return { schema: result.manifest.schemaVersion,
+      html: new TextDecoder().decode(validatePortablePackage(result.bytes).files.get('compiled/index.html')!) };
+  };
+  const added = ['pagecraft-slider-progress', 'data-pagination="progress"', 'data-dragging', 'pagecraft-tab-indicator',
+    'data-tabs-spring', 'pagecraft-gallery-masonry', 'pc-lb-backdrop', 'data-lb-ready'];
+  const legacy = build(false);
+  expect(legacy.schema).toBe(15);
+  for (const marker of added) expect(legacy.html, marker).not.toContain(marker);
+  // The legacy page still works: a slider with dots, a grid gallery with its lightbox, tabs.
+  expect(legacy.html).toContain('data-slide-dots');
+  expect(legacy.html).toMatch(/class="[^"]*pagecraft-gallery pagecraft-gallery-fixed[^"]*"[^>]* data-lightbox/);
+  expect(legacy.html).toContain("querySelectorAll('[data-tabs]')");
+  const current17 = build(true);
+  expect(current17.schema).toBe(17);
+  for (const marker of added) expect(current17.html, marker).toContain(marker);
+});
+
 test('connected release selects schema 17 for default accordion motion and rejects an unreviewed future schema', () => {
   const doc = current(); doc.pages[0].tree = [Core.N('accordion')];
   doc.meta.font = ''; doc.meta.headFont = '';
