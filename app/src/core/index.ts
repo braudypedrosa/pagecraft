@@ -2909,6 +2909,36 @@ addEventListener('resize',function(){rebuild();update();});addEventListener('loa
 <\/script>
 `;
 
+/* The slider runtime as shipped through renderer 3. Frozen: exports below schema 17 use it. */
+const SLIDE_JS_R3 = `<script>
+(function(){var rm=matchMedia('(prefers-reduced-motion: reduce)');
+Array.prototype.forEach.call(document.querySelectorAll('[data-slides]'),function(t){
+function seek(left){t.scrollTo({left:left,behavior:rm.matches?'auto':'smooth'});}
+t.addEventListener('keydown',function(event){if(event.target!==t||event.key!=='Home'&&event.key!=='End')return;
+event.preventDefault();seek(event.key==='Home'?0:Math.max(0,t.scrollWidth-t.clientWidth));});});
+Array.prototype.forEach.call(document.querySelectorAll('[data-slider]'),function(box){
+var t=box.querySelector('[data-slides]'),p=box.querySelector('[data-slide-p]'),n=box.querySelector('[data-slide-n]'),d=box.querySelector('[data-slide-dots]');
+if(!t||!p||!n||!d)return;p.removeAttribute('hidden');n.removeAttribute('hidden');d.removeAttribute('hidden');
+function go(d){t.scrollBy({left:d*t.clientWidth*0.9,behavior:rm.matches?'auto':'smooth'});}
+p.addEventListener('click',function(){go(-1);});n.addEventListener('click',function(){go(1);});
+var slides=[].slice.call(t.children),targets=[],dots=[];
+function positions(){var max=Math.max(0,t.scrollWidth-t.clientWidth),next=[];
+slides.forEach(function(slide){var target=Math.min(max,Math.max(0,slide.offsetLeft-t.offsetLeft));
+if(!next.some(function(value){return Math.abs(value-target)<3;}))next.push(target);});return next;}
+function active(){if(!targets.length)return;var current=0,distance=Infinity;
+targets.forEach(function(target,index){var delta=Math.abs(t.scrollLeft-target);if(delta<distance){distance=delta;current=index;}});
+dots.forEach(function(dot,index){if(index===current)dot.setAttribute('aria-current','true');else dot.removeAttribute('aria-current');});}
+function rebuild(){targets=positions();d.replaceChildren();dots=targets.map(function(target,index){
+var dot=document.createElement('button');function seek(){t.scrollTo({left:target,behavior:rm.matches?'auto':'smooth'});}
+dot.type='button';dot.className='pagecraft-slider-dot';dot.setAttribute('aria-label','Go to carousel position '+(index+1)+' of '+targets.length);
+if(t.id)dot.setAttribute('aria-controls',t.id);dot.addEventListener('click',seek);dot.addEventListener('keydown',function(event){
+if(event.key!=='Enter'&&event.key!==' ')return;event.preventDefault();seek();});d.appendChild(dot);return dot;});active();}
+function update(){var max=t.scrollWidth-t.clientWidth-2;p.disabled=t.scrollLeft<=2;n.disabled=t.scrollLeft>=max;active();}
+var queued=false;t.addEventListener('scroll',function(){if(queued)return;queued=true;requestAnimationFrame(function(){queued=false;update();});},{passive:true});
+addEventListener('resize',function(){rebuild();update();});addEventListener('load',function(){rebuild();update();},{once:true});rebuild();update();});})();
+<\/script>
+`;
+
 const CODE_JS = `<script>
 (function(){var c=navigator.clipboard;if(!c)return;
 Array.prototype.forEach.call(document.querySelectorAll('[data-copy]'),function(b){
@@ -10568,10 +10598,17 @@ const IMAGE_CONTENT_STYLE_LEGACY = new Set(['height', 'object-fit', 'border-radi
 const IMAGE_CONTENT_STYLE_CURRENT = new Set([...IMAGE_CONTENT_STYLE_LEGACY, 'object-position']);
 let IMAGE_CONTENT_STYLE = IMAGE_CONTENT_STYLE_CURRENT;
 const FOCAL_IMAGE_SCHEMA = 17;
-/** Render with the image style list of a document schema (see above). */
+/* Schema 17 also carries slider drag and progress, the moving tab indicator, masonry and zoom
+   in galleries and the animated lightbox. They change shared CSS, markup and runtime, so a
+   frozen export from an earlier schema renders without them and still rebuilds byte-for-byte. */
+const WIDGET_MOTION_SCHEMA = 17;
+let WIDGET_MOTION = true;
+/** Render with the output contract of a document schema (see above). Calls may nest. */
 function withImageStyles<T>(schemaVersion: number | undefined, render: () => T): T {
+  const image = IMAGE_CONTENT_STYLE, motion = WIDGET_MOTION;
   IMAGE_CONTENT_STYLE = (schemaVersion ?? SCHEMA) < FOCAL_IMAGE_SCHEMA ? IMAGE_CONTENT_STYLE_LEGACY : IMAGE_CONTENT_STYLE_CURRENT;
-  try { return render(); } finally { IMAGE_CONTENT_STYLE = IMAGE_CONTENT_STYLE_CURRENT; }
+  WIDGET_MOTION = (schemaVersion ?? SCHEMA) >= WIDGET_MOTION_SCHEMA;
+  try { return render(); } finally { IMAGE_CONTENT_STYLE = image; WIDGET_MOTION = motion; }
 }
 
 /* per-node CSS for one breakpoint bucket */
@@ -11199,12 +11236,12 @@ a.pagecraft-box{color:inherit;text-decoration:none}
 .pagecraft-slider>[class]{flex:0 0 var(--sl-w,100%);scroll-snap-align:start;min-width:0}
 .pagecraft-slider>*{scroll-snap-align:start;min-width:0}
 .pagecraft-slider:focus-visible{outline:3px solid currentColor;outline-offset:3px}
-.pagecraft-slider[data-dragging]{cursor:grabbing;scroll-snap-type:none;-webkit-user-select:none;user-select:none}
+${WIDGET_MOTION ? `.pagecraft-slider[data-dragging]{cursor:grabbing;scroll-snap-type:none;-webkit-user-select:none;user-select:none}
 .pagecraft-slider-progress{height:3px;width:min(240px,64%);margin:18px auto 0;border-radius:999px;background:color-mix(in srgb,currentColor 16%,transparent);overflow:hidden}
 .pagecraft-slider-progress[hidden]{display:none}
 .pagecraft-slider-progress-fill{display:block;height:100%;width:16%;border-radius:999px;background:var(--c-brand,currentColor);transition:width .24s cubic-bezier(.22,1,.36,1)}
 .controls-bottom>.pagecraft-slider-progress{grid-column:2;grid-row:2;margin-top:0;width:min(220px,46vw)}
-.pagecraft-slide-btn{
+` : ''}.pagecraft-slide-btn{
   position:absolute;top:50%;translate:0 -50%;z-index:2;
   width:36px;height:36px;display:grid;place-items:center;cursor:pointer;
   border:1px solid var(--c-line,#e5e1d6);border-radius:99px;
@@ -11292,18 +11329,18 @@ a.pagecraft-box{color:inherit;text-decoration:none}
 .pagecraft-table[data-rules=all] th,.pagecraft-table[data-rules=all] td{border:1px solid var(--tbl-line,#e5e1d6)}
 .pagecraft-table[data-zebra] tbody tr:nth-child(even)>td{background:var(--tbl-zebra,#f8f6ef)}
 .pagecraft-tabs{width:100%;overflow-wrap:anywhere}
-.pagecraft-tablist{position:relative;display:flex;flex-wrap:wrap;gap:var(--tb-gap,22px);justify-content:var(--tb-align,flex-start);border-bottom:1px solid var(--tb-line,#e5e1d6)}
-.pagecraft-tab-indicator{position:absolute;left:0;top:0;height:2px;border-radius:999px;background:var(--tb-on,#111311);pointer-events:none;opacity:0;transition:transform .36s cubic-bezier(.22,1.18,.36,1),width .36s cubic-bezier(.22,1.18,.36,1),opacity .18s ease}
+.pagecraft-tablist{${WIDGET_MOTION ? 'position:relative;' : ''}display:flex;flex-wrap:wrap;gap:var(--tb-gap,22px);justify-content:var(--tb-align,flex-start);border-bottom:1px solid var(--tb-line,#e5e1d6)}
+${WIDGET_MOTION ? `.pagecraft-tab-indicator{position:absolute;left:0;top:0;height:2px;border-radius:999px;background:var(--tb-on,#111311);pointer-events:none;opacity:0;transition:transform .36s cubic-bezier(.22,1.18,.36,1),width .36s cubic-bezier(.22,1.18,.36,1),opacity .18s ease}
 .pagecraft-tab-indicator[data-tab-ind-ready]{opacity:1}
 .pagecraft-tab-indicator[data-tab-ind-init]{transition:none}
-.pagecraft-tab{
+` : ''}.pagecraft-tab{
   background:none;border:0;cursor:pointer;min-width:0;max-width:100%;padding:var(--tb-pad,10px 2px);margin-bottom:-1px;
   font:inherit;font-size:var(--tb-size,15px);font-weight:var(--tb-weight,500);
   color:var(--tb-off,#5f6660);border-bottom:2px solid transparent;transition:color .16s,border-color .16s;
 }
 .pagecraft-tab.on{color:var(--tb-on,#111311);border-bottom-color:var(--tb-on,#111311)}
-.pagecraft-tablist[data-tabs-spring] .pagecraft-tab.on{border-bottom-color:transparent}
-.pagecraft-tab:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+${WIDGET_MOTION ? `.pagecraft-tablist[data-tabs-spring] .pagecraft-tab.on{border-bottom-color:transparent}
+` : ''}.pagecraft-tab:focus-visible{outline:3px solid currentColor;outline-offset:2px}
 .pagecraft-tabpanel{padding-top:var(--tb-body-pad,20px);font-size:var(--tb-body-size,16px);color:var(--tb-body-color,#111311)}
 .pagecraft-tabpanel>:first-child{margin-top:0}
 .pagecraft-tabpanel>:last-child{margin-bottom:0}
@@ -11443,35 +11480,35 @@ a.pagecraft-box{color:inherit;text-decoration:none}
 }
 
 .pagecraft-gallery{display:grid;grid-template-columns:repeat(var(--g-cols,3),minmax(0,1fr));gap:var(--g-gap,12px);width:100%}
-.pagecraft-gallery-masonry{display:block;columns:var(--g-cols,3);column-gap:var(--g-gap,12px)}
+${WIDGET_MOTION ? `.pagecraft-gallery-masonry{display:block;columns:var(--g-cols,3);column-gap:var(--g-gap,12px)}
 .pagecraft-gallery-masonry .pagecraft-gallery-item{display:block;break-inside:avoid;margin:0 0 var(--g-gap,12px)}
 .pagecraft-gallery-masonry .pagecraft-gallery-frame{aspect-ratio:auto}
 .pagecraft-gallery-masonry .pagecraft-gallery-img{height:auto}
-.pagecraft-gallery-item{margin:0;display:flex;flex-direction:column;min-width:0}
+` : ''}.pagecraft-gallery-item{margin:0;display:flex;flex-direction:column;min-width:0}
 .pagecraft-gallery-frame{
   display:block;position:relative;overflow:hidden;
   border-radius:var(--g-radius,10px);background:rgba(17,19,17,.05);
 }
 .pagecraft-gallery-img{display:block;width:100%;height:auto}
-.pagecraft-gallery a.pagecraft-gallery-frame .pagecraft-gallery-img{transition:transform .38s cubic-bezier(.22,1,.36,1)}
+${WIDGET_MOTION ? `.pagecraft-gallery a.pagecraft-gallery-frame .pagecraft-gallery-img{transition:transform .38s cubic-bezier(.22,1,.36,1)}
 .pagecraft-gallery a.pagecraft-gallery-frame:hover .pagecraft-gallery-img{transform:scale(1.035)}
-.pagecraft-gallery-fixed .pagecraft-gallery-frame{aspect-ratio:var(--g-ratio,4 / 3)}
+` : ''}.pagecraft-gallery-fixed .pagecraft-gallery-frame{aspect-ratio:var(--g-ratio,4 / 3)}
 .pagecraft-gallery-fixed .pagecraft-gallery-img{height:100%;object-fit:var(--g-fit,cover)}
 .pagecraft-gallery-caption{font-size:.82em;opacity:.7;margin-top:.5em}
-@keyframes pc-lb-backdrop{from{opacity:0}to{opacity:1}}
-.pagecraft-lightbox{
+${WIDGET_MOTION ? `@keyframes pc-lb-backdrop{from{opacity:0}to{opacity:1}}
+` : ''}.pagecraft-lightbox{
   padding:0;border:0;background:transparent;width:100%;height:100%;
   max-width:100vw;max-height:100vh;overflow:hidden;
 }
 .pagecraft-lightbox::backdrop{background:rgba(10,12,10,.93)}
-.pagecraft-lightbox[open]::backdrop{animation:pc-lb-backdrop .22s ease}
-.pagecraft-lightbox-fig{
+${WIDGET_MOTION ? `.pagecraft-lightbox[open]::backdrop{animation:pc-lb-backdrop .22s ease}
+` : ''}.pagecraft-lightbox-fig{
   margin:0;width:100%;height:100%;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:16px;padding:clamp(16px,4vw,48px);
 }
-.pagecraft-lightbox-img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px;opacity:0;transform:scale(.93);transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .22s ease}
-.pagecraft-lightbox-img[data-lb-ready]{opacity:1;transform:scale(1)}
-.pagecraft-lightbox-cap{margin:0;color:#f2f2ee;font-size:14px;line-height:1.5;text-align:center;max-width:64ch}
+.pagecraft-lightbox-img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px${WIDGET_MOTION ? ';opacity:0;transform:scale(.93);transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .22s ease' : ''}}
+${WIDGET_MOTION ? `.pagecraft-lightbox-img[data-lb-ready]{opacity:1;transform:scale(1)}
+` : ''}.pagecraft-lightbox-cap{margin:0;color:#f2f2ee;font-size:14px;line-height:1.5;text-align:center;max-width:64ch}
 ${LIGHTBOX_FAILURE_CSS}
 .pagecraft-lightbox-btn{
   position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;
@@ -12146,10 +12183,10 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
       const btn = (dir: string, label: string) =>
         `<button type="button" class="pagecraft-slide-btn ${dir}" data-slide-${dir} aria-label="${label}" hidden>`
         + `<svg class="" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">${PUBLISHED_GLYPHS.caret}</svg></button>`;
-      return `<div class="pagecraft-slider-box${p.controlsPosition === 'bottom' ? ' controls-bottom' : ''}" data-slider${p.pagination === 'progress' ? ' data-pagination="progress"' : ''}>${track}`
+      return `<div class="pagecraft-slider-box${p.controlsPosition === 'bottom' ? ' controls-bottom' : ''}" data-slider${WIDGET_MOTION && p.pagination === 'progress' ? ' data-pagination="progress"' : ''}>${track}`
         + btn('p', 'Previous slides') + btn('n', 'Next slides')
         + '<div class="pagecraft-slider-dots" data-slide-dots role="group" aria-label="Choose a slide" hidden></div>'
-        + '<div class="pagecraft-slider-progress" data-slide-progress aria-hidden="true" hidden><span class="pagecraft-slider-progress-fill" data-slide-progress-fill></span></div></div>';
+        + (WIDGET_MOTION ? '<div class="pagecraft-slider-progress" data-slide-progress aria-hidden="true" hidden><span class="pagecraft-slider-progress-fill" data-slide-progress-fill></span></div>' : '') + '</div>';
     }
     case 'list': {
       const lc = n.src ? findCollection(n.src) : null;
@@ -12628,7 +12665,7 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
         return `<figure class="pagecraft-gallery-item">${frame}`
           + `${p.captions && it.caption ? `<figcaption class="pagecraft-gallery-caption">${esc(it.caption)}</figcaption>` : ''}</figure>`;
       }).join('');
-      const isMasonry = p.galleryLayout === 'masonry';
+      const isMasonry = WIDGET_MOTION && p.galleryLayout === 'masonry';
       const ratio = isMasonry ? '' : cssRatio(p.ratio);
       return `<div ${at()} ${cx('pagecraft-gallery' + (isMasonry ? ' pagecraft-gallery-masonry' : (ratio ? ' pagecraft-gallery-fixed' : '')))}${p.lightbox ? ' data-lightbox' : ''}`
         + `${ratio ? ` style="--g-ratio:${esc(ratio)};--g-fit:${p.fit === 'contain' ? 'contain' : 'cover'}"` : ` style="--g-fit:${p.fit === 'contain' ? 'contain' : 'cover'}"`}>${tiles}</div>`;
@@ -13613,6 +13650,25 @@ var i=d===-999?0:d===999?t.length-1:(k+d+t.length)%t.length;show(i,false);t[i].f
 <\/script>
 `;
 
+/* The rich tabs runtime as shipped by renderer 3 (schemas 15 and 16). Frozen. */
+const TABS_JS_R3 = `<script>
+(function(){Array.prototype.forEach.call(document.querySelectorAll('[data-tabs]'),function(w){
+var strip=[].slice.call(w.children).find(function(e){return e.getAttribute('role')==='tablist';});
+var t=strip?[].slice.call(strip.children).filter(function(e){return e.getAttribute('role')==='tab';}):[],p=[].slice.call(w.children).filter(function(e){return e.getAttribute('role')==='tabpanel';});
+if(!t.length)return;w.setAttribute('data-tabs-ready','');
+function show(i){t.forEach(function(b,k){var on=k===i;b.classList.toggle('on',on);
+b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1;
+if(p[k]){if(on)p[k].removeAttribute('data-tab-idle');else p[k].setAttribute('data-tab-idle','');}});}
+show(Math.max(0,t.findIndex(function(b){return b.getAttribute('aria-selected')==='true';})));
+t.forEach(function(b,k){b.addEventListener('click',function(){show(k);});
+b.addEventListener('keydown',function(e){
+var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:e.key==='Home'?-999:e.key==='End'?999:0;
+if(!d)return;e.preventDefault();
+var i=d===-999?0:d===999?t.length-1:(k+d+t.length)%t.length;show(i);t[i].focus();});});
+});})();
+<\/script>
+`;
+
 const NAV_JS = `<script>
 (function(){Array.prototype.forEach.call(document.querySelectorAll('[data-nav]'),function(w){
 var b=w.querySelector('[data-nav-t]'),list=w.querySelector('[data-nav-l]');if(!b||!list)return;
@@ -13794,7 +13850,7 @@ b.parentNode.replaceChild(f,b);if(k)f.focus();
    already a working link to the full image, so this script never adds a
    capability — it upgrades a navigation into an overlay, and steps aside for a
    modified click or a browser with no <dialog>. */
-function lightboxRuntime() { return `<script>
+function lightboxRuntime(motion = true) { return `<script>
 (function(){
 var gs=document.querySelectorAll('[data-lightbox]');if(!gs.length)return;
 if(typeof HTMLDialogElement!=='function')return;
@@ -13846,7 +13902,7 @@ imgEl.parentNode.replaceChild(fresh,imgEl);imgEl=fresh;
 if(retry){errorEl.hidden=false;errorTitle.textContent='Loading image';errorDetail.textContent=it.alt||'';retryB.hidden=false;
 retryB.textContent='Trying again\u2026';retryB.setAttribute('aria-busy','true');retryB.setAttribute('aria-disabled','true');}
 else hideError(true);
-fresh.addEventListener('load',function(){if(id!==request)return;fresh.hidden=false;hideError(true);if(typeof requestAnimationFrame==='function'){requestAnimationFrame(function(){if(id===request)fresh.setAttribute('data-lb-ready','1');});}else{fresh.setAttribute('data-lb-ready','1');}});
+fresh.addEventListener('load',function(){if(id!==request)return;fresh.hidden=false;hideError(true);${motion ? `if(typeof requestAnimationFrame==='function'){requestAnimationFrame(function(){if(id===request)fresh.setAttribute('data-lb-ready','1');});}else{fresh.setAttribute('data-lb-ready','1');}` : ''}});
 fresh.addEventListener('error',function(){if(id!==request)return;fresh.hidden=true;
 errorTitle.textContent='Image unavailable';errorDetail.textContent=it.alt||'This image could not be loaded.';
 retryB.hidden=false;retryB.textContent='Try again';retryB.removeAttribute('aria-busy');retryB.removeAttribute('aria-disabled');errorEl.hidden=false;});
@@ -13878,6 +13934,8 @@ at=i;show();dlg.showModal();
 /* Script assembly is deterministic. The pure marker lets the sealed UI build remove
    this export when it imports an unrelated Core subset through the host adapter. */
 const LB_JS = /* @__PURE__ */ lightboxRuntime();
+/* The lightbox runtime before its opening animation. Frozen: exports below schema 17 use it. */
+const LB_JS_R3 = /* @__PURE__ */ lightboxRuntime(false);
 
 const tidy = (css: string) => css.replace(/\}/g, '}\n').replace(/\n{2,}/g, '\n').replace(/^\s+|\s+$/g, '');
 /* HTML recognizes a style end tag even inside a CSS string. Escape just that prefix:
@@ -13972,15 +14030,19 @@ const SHARED_HEADER_END = HTML_COMMENT_OPEN + 'PAGECRAFT_SHARED_HEADER_END' + HT
 const SHARED_FOOTER_START = HTML_COMMENT_OPEN + 'PAGECRAFT_SHARED_FOOTER_START' + HTML_COMMENT_CLOSE;
 const SHARED_FOOTER_END = HTML_COMMENT_OPEN + 'PAGECRAFT_SHARED_FOOTER_END' + HTML_COMMENT_CLOSE;
 
-function buildPage(pg: Page, ctx: {
+type BuildPageContext = {
   col?: Collection | null; item?: Item | null; rel?: string; variants?: boolean;
   pageNo?: number; pages?: number;
-  /** Explicit legacy portable exports retain their renderer-2 text-tab runtime. */
+  /** Explicit legacy portable exports retain the output of the renderer they were built with. */
   schemaVersion?: number;
   /** `@font-face` rules to ship instead of the Google stylesheet link. Empty means link it,
       which is what a single self-contained file has to do — it has nowhere to put the files. */
   fontCss?: string;
-} = {}) {
+};
+function buildPage(pg: Page, ctx: BuildPageContext = {}) {
+  return withImageStyles(ctx.schemaVersion, () => buildPageFor(pg, ctx));
+}
+function buildPageFor(pg: Page, ctx: BuildPageContext) {
   const m = state.meta;
   /* `variants` has to be carried through rather than defaulted here: only the caller knows
      whether the export it is running writes separate files, and it is the one flag on this
@@ -14038,7 +14100,7 @@ ${isNotFound(pg) ? '<meta name="robots" content="noindex">\n' : ''}${demoteMainT
 <body>
 <a class="pagecraft-skip" href="#${mainId}">Skip to content</a>
 ${body}
-${/data-slider/.test(body) ? SLIDE_JS : ''}${/data-copy/.test(body) ? CODE_JS : ''}${/data-tabs/.test(body) ? ((ctx.schemaVersion ?? SCHEMA) < 15 ? LEGACY_TABS_JS : TABS_JS) : ''}${(ctx.schemaVersion ?? SCHEMA) >= 17 && /pagecraft-accordion/.test(body) ? ACCORDION_JS : ''}${/data-nav/.test(body) ? NAV_JS : ''}${/data-facade/.test(body) ? FACADE_JS : ''}${/data-video-lightbox/.test(body) ? VIDEO_LIGHTBOX_JS : ''}${/data-lightbox/.test(body) ? LB_JS : ''}${hasPublicSelect ? PUBLIC_SELECT_JS : ''}${hasPublicDate ? PUBLIC_DATE_JS : ''}${/data-audio/.test(body) ? AUDIO_JS : ''}${/data-countdown/.test(body) ? COUNTDOWN_JS : ''}${/data-filter-group/.test(body) ? FILTER_JS : ''}${/data-compare/.test(body) ? COMPARE_JS : ''}${/data-hotspot/.test(body) ? HOTSPOT_JS : ''}${/data-strips/.test(body) ? STRIPS_JS : ''}${/data-switcher/.test(body) ? SWITCHER_JS : ''}${/data-exhibit/.test(body) ? EXHIBIT_JS : ''}${/data-scrolly/.test(body) ? SCROLLY_JS : ''}${/data-clocks/.test(body) ? CLOCKS_JS : ''}${/data-roster/.test(body) ? ROSTER_JS : ''}${/data-tiers/.test(body) ? TIERS_JS : ''}${/data-qapills/.test(body) ? QAPILLS_JS : ''}${/data-chapters/.test(body) ? CHAPTERS_JS : ''}${/data-slotpicker/.test(body) ? SLOTPICKER_JS : ''}${/data-reel/.test(body) ? REEL_JS : ''}${/data-grow/.test(body) ? GROW_JS : ''}${/data-deck/.test(body) ? DECK_JS : ''}${/data-metrics/.test(body) ? METRICS_JS : ''}${/data-spotlight/.test(body) ? SPOTLIGHT_JS : ''}${/data-terminal/.test(body) ? TERMINAL_JS : ''}${/data-tilt/.test(body) ? TILT_JS : ''}${/data-flip/.test(body) ? FLIP_JS : ''}${moves ? `<script>\n${ANIM_JS}\n</script>\n` : ''}</body>
+${/data-slider/.test(body) ? (WIDGET_MOTION ? SLIDE_JS : SLIDE_JS_R3) : ''}${/data-copy/.test(body) ? CODE_JS : ''}${/data-tabs/.test(body) ? ((ctx.schemaVersion ?? SCHEMA) < 15 ? LEGACY_TABS_JS : WIDGET_MOTION ? TABS_JS : TABS_JS_R3) : ''}${(ctx.schemaVersion ?? SCHEMA) >= 17 && /pagecraft-accordion/.test(body) ? ACCORDION_JS : ''}${/data-nav/.test(body) ? NAV_JS : ''}${/data-facade/.test(body) ? FACADE_JS : ''}${/data-video-lightbox/.test(body) ? VIDEO_LIGHTBOX_JS : ''}${/data-lightbox/.test(body) ? (WIDGET_MOTION ? LB_JS : LB_JS_R3) : ''}${hasPublicSelect ? PUBLIC_SELECT_JS : ''}${hasPublicDate ? PUBLIC_DATE_JS : ''}${/data-audio/.test(body) ? AUDIO_JS : ''}${/data-countdown/.test(body) ? COUNTDOWN_JS : ''}${/data-filter-group/.test(body) ? FILTER_JS : ''}${/data-compare/.test(body) ? COMPARE_JS : ''}${/data-hotspot/.test(body) ? HOTSPOT_JS : ''}${/data-strips/.test(body) ? STRIPS_JS : ''}${/data-switcher/.test(body) ? SWITCHER_JS : ''}${/data-exhibit/.test(body) ? EXHIBIT_JS : ''}${/data-scrolly/.test(body) ? SCROLLY_JS : ''}${/data-clocks/.test(body) ? CLOCKS_JS : ''}${/data-roster/.test(body) ? ROSTER_JS : ''}${/data-tiers/.test(body) ? TIERS_JS : ''}${/data-qapills/.test(body) ? QAPILLS_JS : ''}${/data-chapters/.test(body) ? CHAPTERS_JS : ''}${/data-slotpicker/.test(body) ? SLOTPICKER_JS : ''}${/data-reel/.test(body) ? REEL_JS : ''}${/data-grow/.test(body) ? GROW_JS : ''}${/data-deck/.test(body) ? DECK_JS : ''}${/data-metrics/.test(body) ? METRICS_JS : ''}${/data-spotlight/.test(body) ? SPOTLIGHT_JS : ''}${/data-terminal/.test(body) ? TERMINAL_JS : ''}${/data-tilt/.test(body) ? TILT_JS : ''}${/data-flip/.test(body) ? FLIP_JS : ''}${moves ? `<script>\n${ANIM_JS}\n</script>\n` : ''}</body>
 </html>
 `;
 }
