@@ -13,7 +13,8 @@ import { withPreviewReadiness } from "./preview-readiness.ts";
 import { publicationChanges } from "./publication-changes.ts";
 import { componentGalleryPage, galleryBaselineName } from './component-gallery.ts';
 import { prepareHostedEditor } from './editor-assets.ts';
-import { requestTiming, newRequestTiming, timingHeader, timed } from './request-timing.ts';
+import { requestTiming, newRequestTiming, timingHeader, timed, recordTiming } from './request-timing.ts';
+import { publishAssetReader } from './publish-assets.ts';
 import { MemorySitePreviewStore, previewVersion, previewUrl, type SitePreviewStore } from './site-previews.ts';
 import { UI_TOKENS_CSS } from '../../shared/ui-tokens.js';
 import { UI_FOCUS_CSS } from '../../shared/ui-focus.js';
@@ -22,6 +23,7 @@ import { ACCOUNT_ACTIONS_BOOT_SCRIPT } from '../../shared/account-actions.js';
 import { ACTION_FEEDBACK_BOOT_SCRIPT } from '../../shared/action-feedback.js';
 import { UI_MOTION_BOOT_SCRIPT, UI_MOTION_CSS } from '../../shared/ui-motion.js';
 import { submissionRoutes } from './submissions-routes.ts';
+import { FormAlerts } from './form-alerts.ts';
 import { assistantMcpContext, assistantRoutes, type AssistantDeps } from './assistant-routes.ts';
 import { assistantMcpResponse } from './assistant-mcp.ts';
 import { templateAuthoringRoutes, type TemplateAuthoringOptions } from './template-authoring-routes.ts';
@@ -69,6 +71,7 @@ import {
   type SiteRevision,
   type Store,
   validHost,
+  claimableHost,
   validSlug,
 } from "./store.ts";
 import {
@@ -176,6 +179,7 @@ import {
 } from "./portable-packages.ts";
 import type { AccountAuth, VerifiedIdentity } from "./account-auth.ts";
 import type { HumanChallenge } from "./turnstile.ts";
+import type { HostClaims } from "./host-claims.ts";
 import type { OwnedSiteStore } from "./accounts.ts";
 import { latestSiteTemplates, type SiteTemplateStore } from "./site-templates.ts";
 import {
@@ -209,6 +213,7 @@ import {
   CUSTOM_SELECT_BOOT_SCRIPT,
   CUSTOM_SELECT_CSS,
 } from "../../shared/custom-select.js";
+import { requestSourceFrom } from "./request-source.ts";
 
 export const SESSION_COOKIE = "pc_session";
 
@@ -332,6 +337,8 @@ export interface Options {
   editorHost?: string;
   /** where a login link points. Needed because the link is built outside a request. */
   editorOrigin?: string;
+  /** Actor-scoped DNS proof required before custom-host routing or TLS is enabled. */
+  hostClaims?: HostClaims;
   /** how the link reaches the person. Logged in development. */
   sendLink?: LinkSender;
   /** Review assignment, comment, and decision mail. Omitted when SMTP is unset. */
@@ -394,6 +401,9 @@ export interface Options {
   /** Signs short-lived account cookies. Absent means a per-process key, which is enough for
       one Node process; several processes behind one host need the same configured value. */
   cookieSecret?: string;
+  /** Signs cookie-free links to snapshot images. Must be the same in every process serving a
+   *  host; index.ts derives it from the cookie secret or the gateway key. */
+  previewSigningSecret?: string;
   /** Bounded, sanitized record of unhandled request errors (see system-health.ts). */
   serverErrors?: ServerErrorLog;
   /** Deleted accounts whose Auth identity still needs an administrator to remove it. */
@@ -430,22 +440,27 @@ function editorAssetEncoding(header = ''): 'br' | 'gzip' | 'identity' | null {
 
 export function createApp(o: Options) {
   const app = new Hono();
+  /* Whether anything is actually served at the site's address. `published_version` defaults to 1
+     for every new site, so on its own it says a site made a minute ago is published. Where the
+     host serves hosted publications, only a recorded publication puts a site on its address;
+     without that store every saved version is served, as before. */
+  const liveOnAddress = (site: { publishedPublicationId?: string | null }) =>
+    o.publications ? !!site.publishedPublicationId : true;
   // Split only the static source, before any account or document configuration is injected.
   // The canonical single-file editor remains available to offline and WordPress hosts.
   const hostedEditor = o.editorHtml ? prepareHostedEditor(o.editorHtml) : undefined;
   const invitations = o.collaborationInvitations || new MemoryCollaborationInvitationStore(o.store, o.auth, o.libraries);
   const sitePreviews = o.sitePreviews || new MemorySitePreviewStore();
   const optimizeAsset = o.optimizeAsset || optimizeImage;
-  /* The address every per-source limit keys on. Nothing sits in front of the origin unless
-     `trustCloudflare` says so, and without Cloudflare its header is whatever the caller typed.
-     LiteSpeed replaces `X-Forwarded-For` with the real client, so its leftmost entry is next;
-     a direct connection has only its socket peer (LiteSpeed's Unix socket has none). */
+  /* The address every per-source limit keys on. See `request-source.ts` for which hops are
+     believed and why the leftmost `X-Forwarded-For` entry never is. */
   const requestSource = (c: Context) =>
-    (o.trustCloudflare && c.req.header("cf-connecting-ip")) ||
-    (c.req.header("x-forwarded-for") || "").split(",")[0].trim() ||
-    (c.env as { incoming?: IncomingMessage } | undefined)?.incoming?.socket
-      ?.remoteAddress ||
-    "unknown";
+    requestSourceFrom({
+      forwardedFor: c.req.header("x-forwarded-for"),
+      cfConnectingIp: c.req.header("cf-connecting-ip"),
+      socketAddress: (c.env as { incoming?: IncomingMessage } | undefined)?.incoming?.socket
+        ?.remoteAddress,
+    }, o.trustCloudflare);
   /* Invitations can send transactional email and create pending access records. These limits
      are deliberately independent: rotating addresses must not evade the source/account limit,
      while rotating callers must not mail-bomb one recipient. The short recipient cooldown
@@ -474,7 +489,7 @@ export function createApp(o: Options) {
     const trace = newRequestTiming();
     await requestTiming.run(trace, next);
     const editorTiming = isEditorHost(c.req.header('host'), o) &&
-      /^\/(edit|api|sites)(\/|$)/.test(new URL(c.req.url).pathname);
+      /^\/(edit|api|sites|account|notifications)?(\/|$)/.test(new URL(c.req.url).pathname);
     const publicationTiming = trace.spans.some((span) =>
       span.name.startsWith('publication.')
     );
@@ -509,7 +524,10 @@ export function createApp(o: Options) {
       /^\/internal\/components(?:\/|$)/.test(path) ||
       (path === "/mcp" || path.startsWith('/mcp/')) ||
       (path === "/" && isEditorHost(c.req.header("host"), o));
-    const cachedThumbnail = c.req.method === "GET" && /^\/api\/sites\/[^/]+\/dashboard-thumbnail$/.test(path) &&
+    // Thumbnails, draft-preview images and signed snapshot images have version-, content- or
+    // snapshot-keyed URLs (they never change meaning), so their own private immutable header stands.
+    const cachedThumbnail = c.req.method === "GET" &&
+      /^\/api\/sites\/[^/]+\/(?:dashboard-thumbnail$|dashboard-preview\/assets\/|publication-snapshots\/[^/]+\/files\/)/.test(path) &&
       [200, 304].includes(c.res.status) && c.res.headers.get("cache-control")?.includes("immutable");
     if (privateRoute && !cachedThumbnail) c.header("cache-control", "private, no-store");
     /* `secureCookies` is the production signal already passed by the entry point. Browsers
@@ -699,6 +717,8 @@ export function createApp(o: Options) {
     return renderSite(adopted, refs, formEndpoint, options);
   };
   const assetsOf = async (id: string) => o.assets ? o.assets.list(id) : [];
+  const readPublishAssets = publishAssetReader((siteId, assetId) =>
+    o.assets ? o.assets.get(siteId, assetId) : Promise.resolve(null));
   const assetBodiesOf = async (
     id: string,
     onlyIds?: ReadonlySet<string>,
@@ -707,12 +727,7 @@ export function createApp(o: Options) {
     if (!o.assets) return [] as Asset[];
     const selected = (knownMetadata || await o.assets.list(id))
       .filter((meta) => !onlyIds || onlyIds.has(meta.id));
-    const out: Asset[] = [];
-    for (const meta of selected) {
-      const asset = await o.assets.get(id, meta.id);
-      if (asset) out.push(asset);
-    }
-    return out;
+    return timed("publish.assets", () => readPublishAssets(id, selected));
   };
   const releaseAssetIds = (
     doc: Doc,
@@ -843,11 +858,13 @@ export function createApp(o: Options) {
   /* What the dashboard and plan show against the owned-site limit, counted the way creation
      counts it. Until the gateway knows `account.ownedSiteCount`, every owner row (the old,
      stricter count) is shown instead of failing the page. */
-  const ownedSiteCount = async (user: User, mine: { role: Role }[]) => {
-    const every = mine.filter((item) => item.role === "owner").length;
-    if (!o.ownedSites) return every;
-    return o.ownedSites.owned(user.id).catch(() => every);
-  };
+  /* Started alongside a page's other reads (it needs only the user); the site list is only the
+     fallback, so it no longer has to wait for that list. */
+  const startOwnedSiteCount = (user: User): Promise<number | null> =>
+    o.ownedSites ? o.ownedSites.owned(user.id).catch(() => null) : Promise.resolve(null);
+  const ownedSiteCount = async (
+    user: User, mine: { role: Role }[], started: Promise<number | null> = startOwnedSiteCount(user),
+  ) => (await started) ?? mine.filter((item) => item.role === "owner").length;
 
   const storageOwner = async (siteId: string, actor: User, role: Role) => {
     if (role === "owner") return actor.id;
@@ -1803,6 +1820,8 @@ export function createApp(o: Options) {
       const tab = requestedTab === "security" || requestedTab === "plan"
         ? requestedTab
         : "profile";
+      const ownedCount = startOwnedSiteCount(user);
+      const deletionCheck = startAccountDeletionCheck(user);
       const [mine, wordpress, storage, planStatus] = await Promise.all([
         visibleSites(user),
         o.auth.manualImportsForOwner(user.id),
@@ -1811,16 +1830,16 @@ export function createApp(o: Options) {
           : { usedBytes: 0, limitBytes: accountEntitlements(user.id, user.plan).storageBytes },
         o.billing && checkoutReady(o.billing.config) ? o.billing.plans.status(user.id).catch(() => null) : null,
       ]);
-      const deletion = await accountDeletionPlan(user, identity, mine);
+      const deletion = await accountDeletionPlan(user, identity, mine, deletionCheck);
       return c.html(accountSettingsPage(user, {
         billingDetailsAvailable: !!o.billing,
         subscription: o.billing ? manageableSubscription(o.billing.config, planStatus) : undefined,
-        paidPlans: checkoutReady(o.billing?.config),
         providers: identity.providers || [],
         createdAt: identity.createdAt || user.createdAt,
-        ownerCount: await ownedSiteCount(user, mine),
+        ownerCount: await ownedSiteCount(user, mine, ownedCount),
         storage,
         deletion: deletion.view,
+        paidPlans: checkoutReady(o.billing?.config),
         wordpress: wordpress.map((credential) => ({
           id: credential.id,
           installationId: credential.installationId,
@@ -1956,38 +1975,42 @@ export function createApp(o: Options) {
        sessions, owned libraries, library memberships, invitations and WordPress credentials. */
     const FRESH_SIGN_IN_MS = 15 * 60 * 1000;
     type DeletionSite = { id: string; name: string };
+    const startAccountDeletionCheck = (user: User) =>
+      o.auth.deleteAccount && o.auth.accountDeletionCheck
+        ? o.auth.accountDeletionCheck(user.id).then((state) => ({ state }), () => ({ state: null }))
+        : Promise.resolve(null);
     const accountDeletionPlan = async (
       user: User,
       identity: VerifiedIdentity,
       visible?: Awaited<ReturnType<typeof visibleSites>>,
+      startedCheck: ReturnType<typeof startAccountDeletionCheck> = startAccountDeletionCheck(user),
     ) => {
       const mine = visible || await visibleSites(user);
       const owned: DeletionSite[] = mine.filter((x) => x.role === "owner").map((x) => ({ id: x.site.id, name: x.site.name }));
       const collaborator: DeletionSite[] = mine.filter((x) => x.role !== "owner").map((x) => ({ id: x.site.id, name: x.site.name }));
       const blockers: AccountDeletionView["blockers"] = [];
       let available = !!(o.auth.deleteAccount && o.auth.accountDeletionCheck);
+      // Release checks are reads, so they run beside the deletion check and every owned site at
+      // once; they are only reported when deletion turns out to be available.
+      const releasedSites = available && o.connected
+        ? Promise.all(owned.map(async (site) =>
+          (await o.connected!.releasesForSite(site.id).catch(() => [])).length ? site.name : ""))
+        : Promise.resolve([] as string[]);
       if (available) {
-        try {
-          const state = await o.auth.accountDeletionCheck!(user.id);
-          if (state.status === "plan") blockers.push({ kind: "plan", plan: planEntitlements(user.plan).label });
-          else if (state.status === "shared_sites") blockers.push({ kind: "shared_sites", sites: state.sites.map((site) => site.name) });
-          else if (state.status === "retained_records") blockers.push({ kind: "retained" });
-          else if (state.status === "missing") available = false;
-        } catch {
-          // An older gateway rejects the unknown action: report unavailable, delete nothing.
-          available = false;
-        }
+        const checked = await startedCheck;
+        const state = checked?.state;
+        // An older gateway rejects the unknown action: report unavailable, delete nothing.
+        if (!state) available = false;
+        else if (state.status === "plan") blockers.push({ kind: "plan", plan: planEntitlements(user.plan).label });
+        else if (state.status === "shared_sites") blockers.push({ kind: "shared_sites", sites: state.sites.map((site) => site.name) });
+        else if (state.status === "retained_records") blockers.push({ kind: "retained" });
+        else if (state.status === "missing") available = false;
       }
       if (available && (user.plan || "free") !== "free" && !blockers.some((b) => b.kind === "plan")) {
         blockers.push({ kind: "plan", plan: planEntitlements(user.plan).label });
       }
-      if (available && o.connected) {
-        const released: string[] = [];
-        for (const site of owned) {
-          if ((await o.connected.releasesForSite(site.id).catch(() => [])).length) released.push(site.name);
-        }
-        if (released.length) blockers.push({ kind: "releases", sites: released });
-      }
+      const released = (await releasedSites).filter(Boolean);
+      if (available && released.length) blockers.push({ kind: "releases", sites: released });
       const providers = identity.providers || [];
       const passwordRequired = providers.includes("email");
       const lastSignIn = Date.parse(identity.lastSignInAt || "");
@@ -2091,8 +2114,9 @@ export function createApp(o: Options) {
       name: site.name,
       role,
     }));
+    const access = accountEntitlements(user.id, user.plan);
     const storage = o.assets
-      ? await o.assets.usage(user.id, accountEntitlements(user.id, user.plan).storageBytes)
+      ? await o.assets.usage(user.id, access.storageBytes)
       : null;
     return c.json({
       user: {
@@ -2199,6 +2223,7 @@ export function createApp(o: Options) {
     if (o.accountAuth) {
       if (!user) return c.redirect("/sign-in");
       /* Independent reads: the site list and the storage meter used to wait for each other. */
+      const ownedCount = startOwnedSiteCount(user);
       const [visible, storage, pendingInvitations] = await Promise.all([
         visibleSites(user),
         o.assets
@@ -2228,10 +2253,10 @@ export function createApp(o: Options) {
           previewVersion: previewVersion(site),
           previewUrl: cached ? previewUrl(site.id, cached.version) : undefined,
           cachedPreviewVersion: cached?.version,
-          published: !!site.publishedPublicationId &&
-            site.version === site.publishedVersion,
+          published: liveOnAddress(site) && site.version === site.publishedVersion,
+          live: liveOnAddress(site),
         }; })),
-        await ownedSiteCount(user, mine),
+        await ownedSiteCount(user, mine, ownedCount),
         storage,
         templates,
         c.req.query("error"),
@@ -2332,17 +2357,23 @@ export function createApp(o: Options) {
     const publishedRevision = early.value === undefined
       ? await revisionOf(site)
       : early.value;
+    /* An unpublished site shows the thumbnail the dashboard already saved: rendering the draft
+       again can take tens of seconds, longer than the overview waits before giving up. */
+    const cachedPreview = liveOnAddress(site) ? undefined : await sitePreviews.get(site.id);
     return c.html(siteOverviewPage(gate.user, {
+      draftPreviewUrl: `/api/sites/${encodeURIComponent(site.id)}/dashboard-preview/index.html?v=${site.version}`,
+      previewUrl: cachedPreview ? previewUrl(site.id, cachedPreview.version) : undefined,
       id: site.id,
       name: site.name,
       slug: site.slug,
       role: gate.role,
       updatedAt: site.updatedAt,
       url: shareUrl(c, o, site),
-      published: site.version === site.publishedVersion,
+      published: liveOnAddress(site) && site.version === site.publishedVersion,
+      live: liveOnAddress(site),
       version: site.version,
       publishedVersion: site.publishedVersion,
-      publishedAt: publishedRevision?.createdAt,
+      publishedAt: liveOnAddress(site) ? publishedRevision?.createdAt : undefined,
       customDomain: /\.invalid$/.test(site.host) ? undefined : site.host,
     }));
   });
@@ -2376,7 +2407,8 @@ export function createApp(o: Options) {
         role: gate.role,
         updatedAt: site.updatedAt,
         url: shareUrl(c, o, site),
-        published: site.version === site.publishedVersion,
+        published: liveOnAddress(site) && site.version === site.publishedVersion,
+      live: liveOnAddress(site),
         version: site.version,
         publishedVersion: site.publishedVersion,
       },
@@ -2648,7 +2680,8 @@ export function createApp(o: Options) {
       role: gate.role,
       updatedAt: site.updatedAt,
       url: shareUrl(c, o, site),
-      published: site.version === site.publishedVersion,
+      published: liveOnAddress(site) && site.version === site.publishedVersion,
+      live: liveOnAddress(site),
       version: site.version,
       publishedVersion: site.publishedVersion,
     }, {
@@ -2730,7 +2763,8 @@ export function createApp(o: Options) {
       role: gate.role,
       updatedAt: site.updatedAt,
       url: shareUrl(c, o, site),
-      published: site.version === site.publishedVersion,
+      published: liveOnAddress(site) && site.version === site.publishedVersion,
+      live: liveOnAddress(site),
       version: site.version,
       publishedVersion: site.publishedVersion,
     }, {
@@ -2857,7 +2891,15 @@ export function createApp(o: Options) {
     return c.html(notificationsPage(user, notices));
   });
 
-  submissionRoutes(app, { store: o.store, submissions: o.submissions, publications: o.publications, allowed, editorOrigin: o.editorOrigin, requestSource, analytics: o.analytics });
+  submissionRoutes(app, {
+    store: o.store, submissions: o.submissions, publications: o.publications, allowed, editorOrigin: o.editorOrigin, requestSource, analytics: o.analytics,
+    alerts: o.submissions && o.editorOrigin ? new FormAlerts({
+      submissions: o.submissions, send: o.sendNotice,
+      // Someone invited who has not joined yet has not confirmed the address, so is not emailed.
+      members: async siteId => (await o.auth.members(siteId)).filter(member => member.authUserId || !o.accountAuth),
+      inboxUrl: (siteId, formId) => new URL(`/sites/${encodeURIComponent(siteId)}/submissions?form=${encodeURIComponent(formId)}`, o.editorOrigin).href,
+    }) : undefined,
+  });
   /* Phase 7: assistants propose over MCP, owners review in the editor. */
   const assistantDeps: AssistantDeps = {
     store: o.store, auth: o.auth, assets: o.assets, assistants: o.assistants, reviews, editorOrigin: o.editorOrigin, allowed,
@@ -2950,8 +2992,9 @@ export function createApp(o: Options) {
     const publishedRevision = site.publishedVersion > 0 ? await o.store.revision(site.id, site.publishedVersion) : null;
     const overview = {
       id: site.id, name: site.name, slug: site.slug, role: gate.role, updatedAt: site.updatedAt, url: shareUrl(c, o, site),
-      published: site.version === site.publishedVersion, version: site.version, publishedVersion: site.publishedVersion,
-      publishedAt: publishedRevision?.createdAt, customDomain: /\.invalid$/.test(site.host) ? undefined : site.host,
+      published: liveOnAddress(site) && site.version === site.publishedVersion, live: liveOnAddress(site),
+      version: site.version, publishedVersion: site.publishedVersion,
+      publishedAt: liveOnAddress(site) ? publishedRevision?.createdAt : undefined, customDomain: /\.invalid$/.test(site.host) ? undefined : site.host,
     };
     if (!o.analytics) return c.html(siteAnalyticsPage(gate.user, overview, { available: false, enabled: false, report: null, timeZone: "UTC", timeZones: [] }));
     const settings = await o.analytics.store.settings(site.id);
@@ -3041,10 +3084,11 @@ export function createApp(o: Options) {
       role: gate.role,
       updatedAt: site.updatedAt,
       url: shareUrl(c, o, site),
-      published: site.version === site.publishedVersion,
+      published: liveOnAddress(site) && site.version === site.publishedVersion,
+      live: liveOnAddress(site),
       version: site.version,
       publishedVersion: site.publishedVersion,
-      publishedAt: publishedRevision?.createdAt,
+      publishedAt: liveOnAddress(site) ? publishedRevision?.createdAt : undefined,
       customDomain: /\.invalid$/.test(site.host) ? undefined : site.host,
     }, { error: c.req.query("error"), message: c.req.query("message") }));
   });
@@ -3220,8 +3264,8 @@ export function createApp(o: Options) {
     }
 
     // These reads have no dependencies on one another. Keep authorization fresh,
-    // then overlap storage accounting and the WordPress link catalogue.
-    const [storage, wordpressContent, schedules] = await Promise.all([
+    // then overlap storage accounting, the WordPress link catalogue and the media list.
+    const [storage, wordpressContent, schedules, assets] = await Promise.all([
       timed("editor.storage", async () => {
         const mediaOwnerId = await storageOwner(id, gate.user, gate.role);
         const [usage, limitBytes] = await Promise.all([
@@ -3234,6 +3278,16 @@ export function createApp(o: Options) {
       // Local files beside the publication bytes; injected so opening Publish needs no request.
       timed("editor.schedules", () => o.schedules && gate.role === "owner"
         ? o.schedules.forSite(site.id).then(rows => rows.slice(0, 5)).catch(() => [])
+        : Promise.resolve([])),
+      /* The editor waited for its first paint on a second request for this list, which starts
+         only once the page has parsed: one more round trip on every open (about 0.3 s warm,
+         1.2 s cold). It is the same list GET /api/sites/:id/assets returns. On a failure the
+         field is left out and the editor asks for it as before. */
+      timed("editor.assets", () => o.assets
+        ? o.assets.list(site.id).then(rows => {
+          const referenced = documentAssetIds(site.doc);
+          return rows.filter(asset => !asset.retired || referenced.has(asset.id)).map(metaOf);
+        }).catch(() => undefined)
         : Promise.resolve([])),
     ]);
     const config = {
@@ -3258,6 +3312,7 @@ export function createApp(o: Options) {
       storage,
       doc: site.doc,
       wordpressContent,
+      ...(assets ? { assets } : {}),
     };
     // Fixed phase names expose route work alongside gateway spans without document metadata.
     return c.html(await timed("editor.shell", async () => inject(hostedEditor.html, config)));
@@ -3407,6 +3462,20 @@ export function createApp(o: Options) {
   });
 
   // A script-free saved homepage is loaded only when its thumbnail needs generating.
+  type PreviewAsset = Pick<Asset, "type" | "name" | "bytes">;
+  const previewAssets = new Map<string, PreviewAsset>();
+  let previewAssetBytes = 0;
+  const PREVIEW_ASSET_BUDGET = 48 * 1024 * 1024;
+  const rememberPreviewAsset = (key: string, asset: PreviewAsset) => {
+    if (asset.bytes.byteLength > PREVIEW_ASSET_BUDGET / 8) return;
+    previewAssets.set(key, asset);
+    previewAssetBytes += asset.bytes.byteLength;
+    for (const [oldest, kept] of previewAssets) {
+      if (previewAssetBytes <= PREVIEW_ASSET_BUDGET) break;
+      previewAssets.delete(oldest);
+      previewAssetBytes -= kept.bytes.byteLength;
+    }
+  };
 
   app.get("/api/sites/:id/dashboard-preview/*", async (c) => {
     const id = c.req.param("id");
@@ -3417,8 +3486,19 @@ export function createApp(o: Options) {
     const prefix = `/api/sites/${encodeURIComponent(id)}/dashboard-preview/`;
     const path = decodeURIComponent(new URL(c.req.url).pathname.slice(prefix.length));
     if (path.startsWith("assets/")) {
-      const asset = await o.assets?.byPath(id, path);
-      if (!asset) return c.notFound();
+      // Asset file names carry a content hash, so a path never changes meaning: the browser
+      // may keep it, and this process keeps recent bytes instead of asking the store again
+      // (each store read costs seconds through the gateway). Access is still checked above.
+      const key = `${id}\n${path}`;
+      let asset = previewAssets.get(key);
+      if (asset) { previewAssets.delete(key); previewAssets.set(key, asset); }
+      else {
+        const found = await o.assets?.byPath(id, path);
+        if (!found) return c.notFound();
+        asset = { type: found.type, name: found.name, bytes: found.bytes };
+        rememberPreviewAsset(key, asset);
+      }
+      c.header("cache-control", "private, max-age=31536000, immutable");
       return c.body(asset.bytes as unknown as ArrayBuffer, 200, assetHeaders(asset));
     }
     if (path !== "index.html") return c.notFound();
@@ -3498,34 +3578,70 @@ export function createApp(o: Options) {
     }
   });
 
+  /* The preview runs in an opaque sandbox, so its image requests carry no cookies. Instead of
+     inlining every image as base64 (a 6 MB page for nine photos), the page names each image by
+     a link signed for this site, snapshot and file, valid to the end of the next hour. A
+     snapshot never changes, so the browser keeps those images; the hour-aligned expiry keeps the
+     URL, and so the cache, stable across reloads. Pages themselves are never served this way. */
+  const SNAPSHOT_LINK_HOUR = 60 * 60 * 1000;
+  const snapshotLinkKey = createHash("sha256")
+    .update(`pagecraft-snapshot-file-v1\0${o.previewSigningSecret || o.cookieSecret || randomBytes(32).toString("hex")}`)
+    .digest();
+  const snapshotLinkSignature = (siteId: string, snapshotId: string, path: string, expires: number) =>
+    createHmac("sha256", snapshotLinkKey).update(`${siteId}\0${snapshotId}\0${path}\0${expires}`).digest("base64url");
+  const snapshotLinkExpiry = () => (Math.floor(Date.now() / SNAPSHOT_LINK_HOUR) + 2) * SNAPSHOT_LINK_HOUR;
+  const snapshotLinkValid = (siteId: string, snapshotId: string, path: string, presented: string | undefined) => {
+    const match = /^(\d{1,16})\.([A-Za-z0-9_-]{43})$/.exec(presented || "");
+    if (!match) return 0;
+    const expires = Number(match[1]);
+    if (!(expires > Date.now()) || expires > Date.now() + 3 * SNAPSHOT_LINK_HOUR) return 0;
+    const expected = Buffer.from(snapshotLinkSignature(siteId, snapshotId, path, expires));
+    const given = Buffer.from(match[2]);
+    return expected.length === given.length && timingSafeEqual(expected, given) ? expires : 0;
+  };
+  const SNAPSHOT_LINKED_MEDIA = /^(?:image|video|audio)\//;
+
   app.get("/api/sites/:id/publication-snapshots/:snapshot/files/*", async (c) => {
     const id = c.req.param("id");
-    const gate = await allowed(c, id, "admin");
-    if (!gate.ok) {
-      const member = await allowedMember(c, id);
-      if (!member.ok) return deny(c, member.status);
-      const assigned = await reviews.canViewSnapshot(
-        id, c.req.param("snapshot"), member.user.id, member.role,
-      );
-      if (!assigned) return deny(c, 404);
+    const path = resolvePath(new URL(c.req.url).pathname.split("/files/")[1] || "");
+    const linkExpires = snapshotLinkValid(id, c.req.param("snapshot"), path, c.req.query("pcSig"));
+    if (!linkExpires) {
+      const gate = await allowed(c, id, "admin");
+      if (!gate.ok) {
+        const member = await allowedMember(c, id);
+        if (!member.ok) return deny(c, member.status);
+        const assigned = await reviews.canViewSnapshot(
+          id, c.req.param("snapshot"), member.user.id, member.role,
+        );
+        if (!assigned) return deny(c, 404);
+      }
     }
     if (!o.publications) return deny(c, 404);
     const publication = await o.publications.byId(id, c.req.param("snapshot"));
     if (!publication) return deny(c, 404);
     const prefix = `api/sites/${encodeURIComponent(id)}/publication-snapshots/${publication.id}/files`;
-    const path = resolvePath(new URL(c.req.url).pathname.split("/files/")[1] || "");
     const record = publication.files.find(file => file.path === path);
     if (!record) return deny(c, 404);
+    if (linkExpires && !SNAPSHOT_LINKED_MEDIA.test(record.mediaType)) return deny(c, 404);
     const bytes = await o.publications.file(publication, path);
     if (!bytes) return c.text("Preview unavailable", 503);
-    c.header("Cache-Control", "private, no-store");
+    c.header("Cache-Control", linkExpires
+      ? `private, max-age=${Math.max(0, Math.floor((linkExpires - Date.now()) / 1000))}, immutable`
+      : "private, no-store");
     c.header("X-Robots-Tag", "noindex, nofollow");
     c.header("X-Content-Type-Options", "nosniff");
     c.header("Content-Type", record.mediaType);
     // Custom page code runs in an opaque sandbox, without access to editor APIs or forms.
     c.header("Content-Security-Policy", "sandbox allow-scripts; connect-src 'none'; form-action 'none'; frame-ancestors 'self'");
     if (record.mediaType.startsWith("text/html")) {
-      const html = await publicationPreviewHtml(o.publications, publication, path, new TextDecoder().decode(bytes));
+      const origin = new URL(o.editorOrigin || c.req.url).origin;
+      const expires = snapshotLinkExpiry();
+      const html = await publicationPreviewHtml(o.publications, publication, path, new TextDecoder().decode(bytes), {
+        link: (file, mediaType) => SNAPSHOT_LINKED_MEDIA.test(mediaType)
+          ? `${origin}/${prefix}/${file.split("/").map(encodeURIComponent).join("/")}?pcSig=${expires}.${snapshotLinkSignature(id, publication.id, file, expires)}`
+          : null,
+        lazyImages: true,
+      });
       // The opaque preview reports readiness and requests known-page navigation through its parent.
       // Existing snapshot CSP permits scripts; no nonce exception or sandbox relaxation is needed.
       return c.body(withPreviewReadiness(hostedHtml(html, path,
@@ -3982,7 +4098,9 @@ export function createApp(o: Options) {
       : { ...document, meta: { ...document.meta, baseUrl: publicAddress(c, site) } };
     let rendered: ReturnType<typeof render>;
     try {
+      const renderStart = performance.now();
       rendered = render(addressed, metadata, o.submissions ? new URL('/forms/' + encodeURIComponent(id), o.editorOrigin || c.req.url).href : '', { foundation: true });
+      recordTiming("publish.render", performance.now() - renderStart);
     } catch (error) {
       return c.json({
         error: "publication_compile_failed",
@@ -4009,10 +4127,10 @@ export function createApp(o: Options) {
     }
     try {
       if (releaseStylesheetLinks(rendered.files).length) {
-        rendered.files = await freezeGoogleFontStylesheets(
+        rendered.files = await timed("publish.fonts", () => freezeGoogleFontStylesheets(
           rendered.files,
           o.fontFetch || fetch,
-        );
+        ));
       }
     } catch (error) {
       const dependencyFailure = fontDependencyFailure(error);
@@ -4182,6 +4300,18 @@ export function createApp(o: Options) {
     });
   });
 
+  async function hostClaimError(c: Context, host: string, actorId: string) {
+    if (!o.hostClaims) {
+      return c.json({ error: "domain_verification_unavailable", detail: "Custom-domain verification is unavailable on this server." }, 503);
+    }
+    if (await o.hostClaims.verify(host, actorId)) return null;
+    return c.json({
+      error: "domain_not_verified",
+      detail: "Add the DNS TXT record below, point this domain to Pagecraft, wait for DNS to update, then try again.",
+      verification: o.hostClaims.challenge(host, actorId),
+    }, 422);
+  }
+
   /* Creating a site is not something a client does, so it needs a signed-in person and
      grants them ownership of what they made. */
   app.post("/api/sites", async (c) => {
@@ -4252,7 +4382,7 @@ export function createApp(o: Options) {
        the honest value for "no domain yet". */
     const requestedHost = String(body.host || "").trim();
     const host = requestedHost
-      ? validHost(requestedHost)
+      ? claimableHost(requestedHost, o.editorHost)
       : `unclaimed-${crypto.randomUUID()}.invalid`;
     if (!host) {
       return c.json({
@@ -4260,6 +4390,10 @@ export function createApp(o: Options) {
         detail:
           "A hostname on its own — acme.com or www.acme.com. No scheme, no port, no path.",
       }, 400);
+    }
+    if (requestedHost) {
+      const error = await hostClaimError(c, host, user.id);
+      if (error) return error;
     }
     /* Stored at this build's schema, so the row starts where the save path expects it. */
     let doc: Doc | null = null;
@@ -4786,13 +4920,19 @@ export function createApp(o: Options) {
     const body = await c.req.json().catch(() => null) as
       | { host?: string }
       | null;
-    const host = validHost(body?.host || "");
+    const host = claimableHost(body?.host || "", o.editorHost);
     if (!host) {
       return c.json({
         error: "that is not a domain",
         detail:
           "A hostname on its own — acme.com or www.acme.com. No scheme, no port, no path.",
       }, 400);
+    }
+
+    const current = await o.store.byId(id);
+    if (current?.host !== host) {
+      const error = await hostClaimError(c, host, gate.user.id);
+      if (error) return error;
     }
 
     const moved = await o.store.setHost(id, host);
@@ -5285,7 +5425,7 @@ export function createApp(o: Options) {
       item.role === "owner"
     );
     if (!projects.length) {
-      return c.json({ error: "this account owns no Pagecraft projects" }, 403);
+      return c.html(wordpressConsentProblem("no-projects"), 403);
     }
     const csrf = newToken();
     const consent: ManualImportConsent = {
@@ -5334,7 +5474,7 @@ export function createApp(o: Options) {
       return c.json({ error: "manual import persistence is unavailable" }, 503);
     }
     const user = await who(c);
-    if (!user) return c.json({ error: "sign in" }, 401);
+    if (!user) return c.html(wordpressConsentProblem("signed-out"), 401);
     const body = await c.req.parseBody().catch(() => null) as
       | Record<string, unknown>
       | null;
@@ -5349,7 +5489,7 @@ export function createApp(o: Options) {
       | ManualImportConsent
       | undefined;
     if (!consent || consent.userId !== user.id) {
-      return c.json({ error: "consent expired or already used" }, 400);
+      return c.html(wordpressConsentProblem("expired"), 400);
     }
     const code = newToken();
     await o.connected.putGrant({
@@ -5710,10 +5850,7 @@ export function createApp(o: Options) {
       roleAllows(item.role, "admin")
     );
     if (!projects.length) {
-      return c.json(
-        { error: "no project can be connected by this account" },
-        403,
-      );
+      return c.html(wordpressConsentProblem("no-connectable"), 403);
     }
     if (siteId && !projects.some((item) => item.site.id === siteId)) {
       return c.notFound();
@@ -5772,7 +5909,7 @@ export function createApp(o: Options) {
   app.post("/v1/oauth/authorize", async (c) => {
     if (!o.connected) return releaseUnavailable(c);
     const user = await who(c);
-    if (!user) return c.json({ error: "sign in" }, 401);
+    if (!user) return c.html(wordpressConsentProblem("signed-out"), 401);
     const body = await c.req.parseBody().catch(() => null) as
       | Record<string, unknown>
       | null;
@@ -5786,7 +5923,7 @@ export function createApp(o: Options) {
       : null;
     const consent = grant?.payload as unknown as OAuthConsent | undefined;
     if (!consent || consent.userId !== user.id) {
-      return c.json({ error: "consent expired or already used" }, 400);
+      return c.html(wordpressConsentProblem("expired"), 400);
     }
     const siteId = String(body?.siteId || "");
     const membership = await o.auth.membership(siteId, user.id);
@@ -8032,6 +8169,38 @@ const newSiteForm = (label: string) => `
       }
     });
   <\/script>`;
+
+/* Approvals are browser form posts, so their problems are pages a person reads, not JSON. */
+const wordpressConsentProblem = (
+  problem: "expired" | "signed-out" | "no-projects" | "no-connectable",
+) => {
+  const [heading, text] = {
+    "expired": [
+      "This approval has expired",
+      "Approvals last 10 minutes and work once. Nothing was connected. Go back to WordPress and start connecting to Pagecraft again.",
+    ],
+    "signed-out": [
+      "You’re signed out",
+      "Nothing was connected. Sign in to Pagecraft, then go back to WordPress and start connecting again.",
+    ],
+    "no-projects": [
+      "No projects to import",
+      "This account doesn’t own any Pagecraft projects. Sign in with the account that owns the project, or create one first.",
+    ],
+    "no-connectable": [
+      "No project to connect",
+      "You need to be an owner or admin of a Pagecraft project to connect it to WordPress.",
+    ],
+  }[problem];
+  return shell(
+    "Can’t connect WordPress — Pagecraft",
+    `<h1>${heading}</h1><p>${text}</p>${
+      problem === "signed-out"
+        ? '<a href="/sign-in">Sign in</a>'
+        : '<a href="/">Go to your dashboard</a>'
+    }`,
+  );
+};
 
 const emptyPage = (email: string) =>
   shell(

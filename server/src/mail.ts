@@ -25,6 +25,7 @@
    it was not asked for — nothing else, and no tracking of any kind. */
 import { createTransport, type Transporter } from 'nodemailer';
 import { LINK_TTL_MS, type LinkSender } from './auth.ts';
+import { validSupportMailbox, type FounderReplyNotice, type SupportNotice } from './support-tickets.ts';
 
 export interface MailConfig {
   host: string;
@@ -125,7 +126,7 @@ export function smtpSender(cfg: MailConfig, transport?: Transporter): LinkSender
 
 export function smtpSupportSender(cfg: MailConfig, domain: string, transport?: Transporter) {
   const tx = mailTransport(cfg, transport);
-  return async (notice: import('./support-tickets.ts').SupportNotice) => {
+  return async (notice: SupportNotice) => {
     await tx.sendMail({
       from: cfg.from,
       to: 'hello@braudyp.dev',
@@ -137,12 +138,38 @@ export function smtpSupportSender(cfg: MailConfig, domain: string, transport?: T
   };
 }
 
-export type NoticeSender = (to: string, subject: string, text: string) => Promise<void> | void;
+export function smtpFounderSupportSender(cfg: MailConfig, customerOrigin: string, transport?: Transporter) {
+  const tx = mailTransport(cfg, transport);
+  const origin = new URL(customerOrigin);
+  if (!['https:', 'http:'].includes(origin.protocol) || origin.username || origin.password) {
+    throw new Error('Invalid customer support origin.');
+  }
+  return async (notice: FounderReplyNotice) => {
+    const { accountEmail, ticketId, subject, body, messageId } = notice;
+    // Pass a single mailbox, even if an old saved address contains SMTP list syntax.
+    if (!validSupportMailbox(accountEmail)) {
+      throw new Error('A single customer email address is required.');
+    }
+    if (!/^[a-z0-9-]{1,80}$/i.test(messageId)) throw new Error('Invalid support message identifier.');
+    const ticketUrl = new URL('/account/support', origin);
+    ticketUrl.searchParams.set('ticket', ticketId);
+    await tx.sendMail({
+      from: cfg.from,
+      to: { name: '', address: accountEmail },
+      subject: `[Pagecraft Support · ${ticketId.slice(0, 8)}] ${subject.replace(/[\r\n]+/g, ' ')}`,
+      text: `${body}\n\nView or reply to your ticket in Pagecraft:\n${ticketUrl.href}`,
+      messageId: `<support-reply.${messageId}@${origin.hostname}>`,
+      headers: { 'Resend-Idempotency-Key': `support-reply/${origin.hostname}/${messageId}` },
+    });
+  };
+}
+
+export type NoticeSender = (to: string, subject: string, text: string, replyTo?: string) => Promise<void> | void;
 
 export function smtpNoticeSender(cfg: MailConfig, transport?: Transporter): NoticeSender {
   const tx = mailTransport(cfg, transport);
-  return async (to, subject, text) => {
-    await tx.sendMail({ from: cfg.from, to, subject, text });
+  return async (to, subject, text, replyTo) => {
+    await tx.sendMail({ from: cfg.from, to, subject, text, ...(replyTo ? { replyTo } : {}) });
   };
 }
 
@@ -160,31 +187,30 @@ export function smtpNoticeSender(cfg: MailConfig, transport?: Transporter): Noti
  */
 export function throttle(max = 5, windowMs = 15 * 60 * 1000, maxKeys = 5000) {
   const hits = new Map<string, number[]>();
-  const recentOf = (key: string, now: number) => (hits.get(key) || []).filter(t => now - t < windowMs);
+  let overflow: number[] = [];
+  // Unknown keys share one extra window under saturation. A key promoted into a free slot
+  // inherits that window so promotion cannot restart its budget.
+  const recentOf = (key: string, now: number) => (hits.get(key) ?? overflow).filter(t => now - t < windowMs);
   return {
-    /** true when this address may be sent another link. Records the attempt when it may. */
     take(key: string, now = Date.now()) {
       if (!hits.has(key) && hits.size >= maxKeys) {
-        /* Swept here rather than on a timer: the only thing that grows this map is traffic, and
-           traffic is also what cleans it. A timer would be a second thing to get wrong. */
-        for (const [k, v] of hits) if (!v.some(t => now - t < windowMs)) hits.delete(k);
-        /* Active attacker-controlled keys still do not earn unbounded memory, but refusing every
-           new key while the map is full would let one caller with many keys lock out everyone
-           else. The least recently seen keys are forgotten instead. */
-        for (const k of hits.keys()) {
-          if (hits.size < maxKeys) break;
-          hits.delete(k);
+        // Entries are ordered by last accepted request. All expired windows are at the front.
+        for (const [oldKey, times] of hits) {
+          if (now - times[times.length - 1] < windowMs) break;
+          hits.delete(oldKey);
         }
       }
       const recent = recentOf(key, now);
-      // Re-inserted so the map's order is recency: eviction above takes the stalest key first.
-      hits.delete(key);
-      hits.set(key, recent);
       if (recent.length >= max) return false;
       recent.push(now);
+      if (hits.has(key) || hits.size < maxKeys) {
+        hits.delete(key);
+        hits.set(key, recent);
+      } else {
+        overflow = recent;
+      }
       return true;
     },
-    /** true when `take` would refuse this key now. Records nothing. */
     limited: (key: string, now = Date.now()) => recentOf(key, now).length >= max,
     size: () => hits.size
   };

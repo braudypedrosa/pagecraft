@@ -13,6 +13,7 @@ import { useImageUpload } from '../useImageUpload';
 import { useProcessingAction } from '../useProcessingAction';
 import { valueOf, bound, writer } from './ctl';
 import { ColorPop } from './ColorPop';
+import { FocalCtl } from './FocalPoint';
 import { HelpTip } from '../HelpTip';
 import { ItemsCtl, FieldsCtl, QaCtl, ImgsCtl } from './Lists';
 import { WordPressContentPicker, wordpressDestinationForValue } from '../WordPressContentPicker';
@@ -464,13 +465,15 @@ function ColorCtl({ n, c }: P) {
         </>}
     </div>
     {showInvalid ? <div class="note" id={errorId} role="alert">Enter a valid colour.</div> : null}
-    <div class="toks">
+    <div class="toks named">
       {C.colors().map(t => (
-        <button key={t.id} class={'tok' + (tok && tok.id === t.id ? ' on' : '')} title={t.name}
-          style={{ background: t.value }} onClick={() => hardColour(C.cvar(t.id))} />
+        <button key={t.id} type="button" class={'tokname' + (tok && tok.id === t.id ? ' on' : '')} title={t.name}
+          aria-pressed={tok && tok.id === t.id ? 'true' : 'false'} onClick={() => hardColour(C.cvar(t.id))}>
+          <i class="tok" style={{ background: t.value }} aria-hidden="true" /><span>{t.name}</span>
+        </button>
       ))}
-      <button class="tok add" title="Save this colour as a new token" onClick={addToken}>
-        <Icon name="plus" size={10} />
+      <button type="button" class="tokname add" title="Save this colour as a new token" onClick={addToken}>
+        <i class="tok add" aria-hidden="true"><Icon name="plus" size={10} /></i><span>New colour</span>
       </button>
     </div>
   </Field>;
@@ -563,6 +566,14 @@ function boxValues(n: PcNode, base: string): string[] {
   return values;
 }
 
+/* I4: Padding and Margin take two fields when opposite sides match (↕ top and bottom,
+   ↔ left and right), and split into four when they differ or when the author asks. The CSS
+   written is the same four longhands either way; only the number of fields changes. */
+const AXIS_V = <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v12M5 4.5L8 2l3 2.5M5 11.5L8 14l3-2.5" /></svg>;
+const AXIS_H = <svg viewBox="0 0 16 16" width="12" height="12" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 8h12M4.5 5L2 8l2.5 3M11.5 5L14 8l-2.5 3" /></svg>;
+const LINK_ICON = <svg viewBox="0 0 16 16" width="13" height="13" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M7 4.5l1-1a2.8 2.8 0 014 4l-1 1M9 11.5l-1 1a2.8 2.8 0 01-4-4l1-1" /><path d="M6.5 9.5l3-3" /></svg>;
+const SIDE_MARK = ['T', 'R', 'B', 'L'];
+
 function BoxCtl({ n, c }: P) {
   const key = n.id + '|' + (c.c || c.k || c.t);
   const w = writer(n, c);
@@ -575,51 +586,86 @@ function BoxCtl({ n, c }: P) {
      scope until author enters first value; changing breakpoint, state, or class target
      starts from current resolved CSS again. */
   const u = withUnit ? resolvedUnit : choice.key === choiceKey ? choice.unit : resolvedUnit;
+  const same = (a: { n: string; u: string }, b: { n: string; u: string }) => a.n === b.n && (a.u || '') === (b.u || '');
+  const symmetric = same(vals[0], vals[2]) && same(vals[1], vals[3]);
+  /* Split is remembered for this field and editing scope; a box whose sides differ is always
+     shown split, since two fields cannot hold it. */
+  const [split, setSplit] = useState({ key: choiceKey, on: false });
+  const sides = !symmetric || (split.key === choiceKey && split.on);
+  const label = c.label || 'Spacing';
 
-  /* all four sides are written on every change, reading the unit off the select — one
-     side holding an old unit is a value nobody asked for */
+  /* All four sides are written on every change, reading the unit off the select — one side
+     holding an old unit is a value nobody asked for. Two axis fields write their pairs. */
   const push = (root: HTMLElement) => {
     L.tx(key);
     const unit = (root.querySelector('select') as HTMLSelectElement).value;
     /* Once an author edits any side, materialize all four and remove the shorthand from this
        breakpoint. The inspector and the generated CSS now have one unambiguous source. */
     C.applyC(n, c, '');
-    root.querySelectorAll('input').forEach((inp, i) => {
-      const input = inp as HTMLInputElement;
+    const fields = [...root.querySelectorAll<HTMLInputElement>('input')];
+    const clean = (input: HTMLInputElement) => {
       const raw = input.value.trim();
       const parsed = Number(raw);
       const v = !c.neg && raw !== '' && Number.isFinite(parsed) && parsed < 0 ? '0' : raw;
       if (v !== raw) input.value = v;
-      C.applyC(n, { c: c.c + '-' + SIDES[i], r: c.r }, v === '' ? '' : v + unit);
-    });
+      return v;
+    };
+    const values = fields.length === 2
+      ? (([v, h]) => [v, h, v, h])(fields.map(clean))
+      : fields.map(clean);
+    values.forEach((v, i) => C.applyC(n, { c: c.c + '-' + SIDES[i], r: c.r }, v === '' ? '' : v + unit));
     L.repaintCss();
   };
 
+  /* Linking makes opposite sides equal: bottom takes top, right takes left. */
+  const toggle = () => {
+    if (sides) {
+      setSplit({ key: choiceKey, on: false });
+      // Read the sides now: a side typed a moment ago may not have re-rendered this control yet.
+      const now = boxValues(n, c.c!).map(C.parseU);
+      if (!(same(now[0], now[2]) && same(now[1], now[3]))) {
+        L.tx(key);
+        C.applyC(n, c, '');
+        const pair = [now[0], now[3], now[0], now[3]];
+        pair.forEach((v, i) => C.applyC(n, { c: c.c + '-' + SIDES[i], r: c.r }, v.n === '' ? '' : v.n + (v.u || u)));
+        L.repaintCss();
+        w.done();
+      }
+    } else setSplit({ key: choiceKey, on: true });
+  };
+
   return <Field n={n} c={c}>
-    <div class="boxctl">
-      <div class="boxctl-sides">
-        {SIDES.map((s, k) => (
+    <div class={'boxctl' + (sides ? ' split' : '')}>
+      {sides
+        ? SIDES.map((s, k) => (
           <label class="boxctl-side" key={s}>
-            <span aria-hidden="true">{s}</span>
+            <span aria-hidden="true" title={s}>{SIDE_MARK[k]}</span>
             <input data-field-part={s} class="ctl" type="number" step="any" min={c.neg ? undefined : 0} value={vals[k].n} placeholder="0" title={s}
               onInput={e => push((e.target as HTMLElement).closest('.boxctl')!)} onBlur={w.done} />
           </label>
+        ))
+        : [['top and bottom', AXIS_V, vals[0].n], ['left and right', AXIS_H, vals[1].n]].map(([part, icon, value]) => (
+          <label class="boxctl-axis" key={part as string}>
+            <span title={part as string}>{icon}</span>
+            <input data-field-part={part as string} class="ctl" type="number" step="any" min={c.neg ? undefined : 0} value={value as string} placeholder="0" title={part as string}
+              onInput={e => push((e.target as HTMLElement).closest('.boxctl')!)} onBlur={w.done} />
+          </label>
         ))}
-      </div>
-      <div class="boxctl-unit">
-        <span aria-hidden="true">Unit</span>
-        <select key={`${choiceKey}|${u}`} data-field-part="unit" class="ctl" value={u} style={{ fontSize: 'var(--fs-1)' }}
-          onChange={e => {
-            const select = e.target as HTMLSelectElement;
-            setChoice({ key: choiceKey, unit: select.value });
-            const root = select.closest<HTMLElement>('.boxctl')!;
-            const hasValue = [...root.querySelectorAll<HTMLInputElement>('input')]
-              .some(input => input.value.trim() !== '');
-            if (hasValue) { push(root); w.done(); }
-          }}>
-          {['px', 'rem', '%', 'em'].map(x => <option key={x} value={x}>{x}</option>)}
-        </select>
-      </div>
+      <button type="button" class={'boxctl-link' + (sides ? '' : ' on')} aria-pressed={sides ? 'false' : 'true'}
+        aria-label={sides ? `${label}: link opposite sides` : `${label}: set each side separately`}
+        title={sides ? 'Link opposite sides (top with bottom, left with right)' : 'Set each side separately'}
+        onClick={toggle}>{LINK_ICON}</button>
+      <select key={`${choiceKey}|${u}`} data-field-part="unit" class="ctl boxctl-unit" value={u} style={{ fontSize: 'var(--fs-1)' }}
+        onChange={e => {
+          const select = e.target as HTMLSelectElement;
+          setChoice({ key: choiceKey, unit: select.value });
+          const root = select.closest<HTMLElement>('.boxctl')!;
+          const hasValue = [...root.querySelectorAll<HTMLInputElement>('input')]
+            .some(input => input.value.trim() !== '');
+          if (hasValue) { push(root); w.done(); }
+        }}>
+        {['px', 'rem', '%', 'em'].map(x => <option key={x} value={x}>{x}</option>)}
+      </select>
     </div>
   </Field>;
 }
@@ -654,6 +700,8 @@ function BorderCtl({ n }: P) {
   const side = choice.nodeId === n.id ? choice.side : initialBorderTarget(n);
   const prefix = borderPrefix(side);
   const sideLabel = BORDER_TARGETS.find(([value]) => value === side)?.[1] || 'All';
+  /* I7: the whole box reads as plain Style / Width / Colour; an edge names itself. */
+  const fieldLabel = (part: string) => side === 'all' ? part : `${sideLabel} ${part.toLowerCase()}`;
   const setOn = (value: BorderTarget) => !!(
     C.styleSeen(n, borderPrefix(value) + '-style')
     || C.styleSeen(n, borderPrefix(value) + '-width')
@@ -689,11 +737,11 @@ function BorderCtl({ n }: P) {
       </div>
     </div>
     <SelectCtl n={n} c={{
-      t: 'select', c: prefix + '-style', label: sideLabel + ' style', r: 1,
+      t: 'select', c: prefix + '-style', label: fieldLabel('Style'), r: 1,
       opts: [['', 'Inherit'], ['none', 'None'], ['solid', 'Solid'], ['dashed', 'Dashed'], ['dotted', 'Dotted']]
     }} />
-    <UnitCtl n={n} c={{ t: 'unit', c: prefix + '-width', label: sideLabel + ' width', r: 1, units: C.U.border }} />
-    <ColorCtl n={n} c={{ t: 'color', c: prefix + '-color', label: sideLabel + ' colour', r: 1 }} />
+    <UnitCtl n={n} c={{ t: 'unit', c: prefix + '-width', label: fieldLabel('Width'), r: 1, units: C.U.border }} />
+    <ColorCtl n={n} c={{ t: 'color', c: prefix + '-color', label: fieldLabel('Colour'), r: 1 }} />
   </div>;
 }
 
@@ -875,7 +923,7 @@ function TstyleCtl({ n, c }: P) {
             title={canUpdate
               ? "Share this element's typography. Spacing, backgrounds and borders stay local."
               : "Change this element's typography to update the text style. Spacing, backgrounds and borders stay local."}
-            onClick={push}>Update typography{!sitewide && used > 1 ? ` · ${used} uses` : ''}</button>
+            onClick={push}>Update style to match{!sitewide && used > 1 ? ` · ${used} uses` : ''}</button>
           <button class="btn"
             title="Keep the look, stop following the style"
             onClick={() => { C.edit(() => C.tsUnlink(n), 'Detach text style'); L.toast('Detached — the look is now local'); }}>
@@ -1227,7 +1275,7 @@ const KINDS: Record<string, (p: P) => any> = {
   color: ColorCtl, pick: PickCtl, toggle: ToggleCtl, box: BoxCtl, border: BorderCtl, img: ImgCtl,
   opt: OptCtl, dims: DimsCtl, link: LinkCtl, rich: RichCtl, tstyle: TstyleCtl,
   source: SourceCtl, items: ItemsCtl, fields: FieldsCtl, qa: QaCtl, imgs: ImgsCtl,
-  icon: IconCtl, cols: ColsCtl, order: OrderCtl, stack: StackCtl
+  icon: IconCtl, cols: ColsCtl, order: OrderCtl, stack: StackCtl, focal: FocalCtl
 };
 
 /** Every kind the inspector can draw. Exported so a test — and the build — can check

@@ -35,15 +35,15 @@ const managedFormsAvailable = () => L.managedForms();
     have. A legacy managed value gets its own explicit recovery action below; omitting its
     select here avoids both a blank native select and a choice that cannot be saved. */
 function formControlForHost(n: PcNode, c: Control): Control | null {
-  if (n.type !== 'form' || c.k !== 'mode' || C.cloudFormsEnabled() || managedFormsAvailable()) return c;
-  if (n.props.mode === 'wordpress') return null;
+  if (!C.isFormType(n.type) || c.k !== 'mode' || C.cloudFormsEnabled() || managedFormsAvailable()) return c;
+  if ((n.props as any).mode === 'wordpress') return null;
   return { ...c, opts: [['external', 'External HTTPS endpoint']] };
 }
 
 function UnsupportedManagedForm({ n }: { n: PcNode }) {
-  if (n.type !== 'form' || n.props.mode !== 'wordpress' || C.cloudFormsEnabled() || managedFormsAvailable()) return null;
+  if (!C.isFormType(n.type) || (n.props as any).mode !== 'wordpress' || C.cloudFormsEnabled() || managedFormsAvailable()) return null;
   const useExternal = () => {
-    C.edit(() => { n.props.mode = 'external'; }, 'Use external HTTPS form handling');
+    C.edit(() => { (n.props as any).mode = 'external'; }, 'Use external HTTPS form handling');
     repaint('right');
   };
   return (
@@ -64,7 +64,7 @@ function Group({ title, n, items, gk, collapsed = false }: { title: string; n: P
   /* `when` lets a control depend on the node: a background's position appears once
      there is a background, the collection filter's operator once a field is chosen. */
   const shown = items ? items
-    .filter(c => (!c.when || c.when(n)) && !(C.cloudFormsEnabled() && n.type === 'form' && c.k === 'mode'))
+    .filter(c => (!c.when || c.when(n)) && !(C.cloudFormsEnabled() && C.isFormType(n.type) && c.k === 'mode'))
     .map(c => formControlForHost(n, c)).filter((c): c is Control => c !== null) : null;
   /* A group whose every control is out of scope for this widget is not an empty group,
      it is no group — a heading has no Background section to collapse. */
@@ -101,7 +101,10 @@ function Head({ h }: { h: NonNullable<ReturnType<typeof C.locate>> }) {
       <div class="ic"><Icon name={d.icon} size={14} /></div>
       <div class="tt">
         <b>{many ? ids.length + ' selected' : name}</b>
-        <small>{many ? kinds.join(' · ') : '#' + C.domIdOf(n)}</small>
+        {/* A generated id (#pagecraft-heading-stillwood-text-42) is internal and wrapped the
+            header; only an anchor the author chose is worth showing here. */}
+        {many ? <small>{kinds.join(' · ')}</small>
+          : n.adv?.htmlId ? <small title="Anchor id">{'#' + n.adv.htmlId}</small> : null}
       </div>
       <button class="iconbtn" title="Copy this element's styling (⌘⇧C)"
         onClick={() => { C.copyStyles(n.id); L.toast('Styles copied from ' + C.styleClip.from); repaint('right'); }}>
@@ -126,7 +129,7 @@ function Head({ h }: { h: NonNullable<ReturnType<typeof C.locate>> }) {
 }
 
 function ClipStrip() {
-  if (!C.styleClip.css) return null;
+  if (!C.styleClipOffered()) return null;
   const ids = C.selIds(), many = ids.length > 1;
   const paste = () => {
     const check = C.stylePasteCheck();
@@ -143,9 +146,13 @@ function ClipStrip() {
         title={`Replace the styling of ${many ? 'all ' + ids.length : 'this element'} (⌘⇧V)`}>
         Paste{many ? ' to ' + ids.length : ''}
       </button>
-      <button class="x" title="Forget it"
+      <button class="x" title="Forget it" aria-label="Forget copied styles"
         onClick={() => { C.styleClipClear(); repaint('right'); L.toast('Style clipboard cleared'); }}>
         <Icon name="trash" size={11} />
+      </button>
+      <button class="x" title="Hide (Paste stays on ⌘⇧V and the right-click menu)" aria-label="Hide the Paste strip"
+        onClick={() => { C.styleClipHide(); repaint('right'); }}>
+        <Icon name="close" size={11} />
       </button>
     </div>
   );
@@ -965,8 +972,8 @@ export function Inspector({ initialModifiedOnly = false, onModifiedOnlyChange }:
   const content = commonControlsFirst(keys ? all.filter(c => !c.c && !!c.k && keys.has(c.k)) : all);
   const advanced = advControls(n);
   const many = C.selIds().length > 1;
-  const formHandling = n.type === 'form' && C.cloudFormsEnabled()
-    ? C.resolveFormHandling(n.props, n.id) : null;
+  const formHandling = C.isFormType(n.type) && C.cloudFormsEnabled()
+    ? C.resolveFormHandling(n.props as any, n.id) : null;
   const inspectorTabs = [['content', 'Content'], ['style', 'Style'], ['advanced', 'Advanced']];
   const chooseTab = (key: string) => { C.state.ui.stab = key; repaint('right'); };
   const tabKey = (e: KeyboardEvent, key: string) => {

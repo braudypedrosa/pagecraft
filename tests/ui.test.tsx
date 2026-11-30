@@ -493,7 +493,7 @@ test('picking a literal breaks the token link, and a token swatch restores it', 
   a.equal(n.css.d.color, '#ff0000', 'a literal replaces the reference');
   a.equal(C.isRef(n.css.d.color), false);
 
-  act(() => r.click(r.$('.toks .tok')));
+  act(() => r.click(r.$('.toks .tokname')));
   a.ok(C.isRef(n.css.d.color), 'and a token swatch links it again');
 });
 
@@ -1382,7 +1382,14 @@ test('Pages workspace searches by name or path and opens canvas or SEO deliberat
   r.click(r.$('.pagerow-main'));
   a.deepEqual(r.arg('openPage'),[index]);
   r.calls.length=0;
-  r.click(r.$('.pagerow > .btn'));
+  // E11: one icon per row, named by its tooltip and for screen readers; no repeated text button.
+  const seo = r.$('.pagerow > .page-settings')!;
+  a.equal(seo.getAttribute('title'), 'Settings & SEO');
+  a.match(seo.getAttribute('aria-label') || '', /^Page settings and SEO for /);
+  a.equal(seo.textContent!.trim(), '');
+  a.ok(seo.querySelector('svg'));
+  a.equal(r.$('.pagerow > .btn'), null);
+  r.click(seo);
   a.deepEqual(r.arg('openPage'),[index,true]);
   r.type(r.$('#pages-search')!, 'no matching page here');
   await new Promise(resolve => setTimeout(resolve, 0));
@@ -1440,6 +1447,8 @@ test('Field names native leaves, distinguishes composite parts and preserves ide
   a.equal(r.$('select')!.getAttribute('aria-label'), 'Size unit');
   a.notEqual(r.$('input')!.id,r.$('select')!.id);
   r.draw(<Ctl n={n} c={{t:'box',c:'padding',label:'Padding',r:1}} />);
+  a.deepEqual(r.$$('input').map(el=>el.getAttribute('aria-label')), ['Padding top and bottom','Padding left and right']);
+  act(() => r.click(r.$('.boxctl-link')!));
   a.deepEqual(r.$$('input').map(el=>el.getAttribute('aria-label')), ['Padding top','Padding right','Padding bottom','Padding left']);
   r.draw(<Ctl n={n} c={{t:'color',c:'color',label:'Colour',note:'Accepts a CSS colour.'}} />);
   const colour = r.$('input.hex') as HTMLInputElement;

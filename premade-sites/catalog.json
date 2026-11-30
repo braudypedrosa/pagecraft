@@ -967,6 +967,947 @@
       "previewPage": "index.html",
       "assetCount": 15,
       "assetBytes": 5044060
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "dental-clinic-a2",
+      "version": "0.2.0",
+      "name": "Dental Clinic",
+      "sampleName": "Linden Dental",
+      "description": "A four-page dental practice website with treatment information, team profiles and enquiries.",
+      "categories": [
+        "Dental",
+        "Healthcare",
+        "Local-Services"
+      ],
+      "pages": [
+        {
+          "id": "dental-index",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "dental-treatments",
+          "name": "Treatments",
+          "slug": "treatments"
+        },
+        {
+          "id": "dental-care-team",
+          "name": "About",
+          "slug": "about"
+        },
+        {
+          "id": "dental-contact",
+          "name": "Contact",
+          "slug": "contact"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "cfc93566e0e8fdaaccb97aacfa4191da6ec2bb415b6e6aee3ed6d837f7c303eb",
+      "previewPage": "index.html",
+      "assetCount": 23,
+      "assetBytes": 1118082
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "stillwood",
+      "version": "1.0.1",
+      "name": "Woodland Cabin Retreats",
+      "sampleName": "Stillwood",
+      "description": "Nine-page woodland vacation rental collection with twelve varied homepage sections, native cabin and review sliders, galleries, forms and configurable booking placeholders.",
+      "categories": [
+        "Vacation rentals",
+        "Hospitality"
+      ],
+      "pages": [
+        {
+          "id": "stillwood-page-index",
+          "name": "Woodland cabin stays",
+          "slug": "index"
+        },
+        {
+          "id": "stillwood-page-cabins",
+          "name": "Find your cabin",
+          "slug": "cabins"
+        },
+        {
+          "id": "stillwood-page-the-a-frame",
+          "name": "The A-frame",
+          "slug": "the-a-frame"
+        },
+        {
+          "id": "stillwood-page-waterline",
+          "name": "Waterline",
+          "slug": "waterline"
+        },
+        {
+          "id": "stillwood-page-meadow-house",
+          "name": "Meadow House",
+          "slug": "meadow-house"
+        },
+        {
+          "id": "stillwood-page-experiences",
+          "name": "The slower days",
+          "slug": "experiences"
+        },
+        {
+          "id": "stillwood-page-field-guide",
+          "name": "Field guide",
+          "slug": "field-guide"
+        },
+        {
+          "id": "stillwood-page-our-story",
+          "name": "Our story",
+          "slug": "our-story"
+        },
+        {
+          "id": "stillwood-page-contact",
+          "name": "Plan your stay",
+          "slug": "contact"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "faf67f255a04ea3144acf1b439e33a021e5e6eaa2416b6c2b2238efef6b709dd",
+      "previewPage": "index.html",
+      "assetCount": 15,
+      "assetBytes": 5044060
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "salt-house",
+      "version": "1.0.1",
+      "name": "Vacation Rental Collection",
+      "sampleName": "Salt House",
+      "description": "A coastal collection with six native pages, reusable holiday-home listings, property galleries and clear booking-provider setup.",
+      "categories": [
+        "Vacation rentals",
+        "Hospitality"
+      ],
+      "pages": [
+        {
+          "id": "salt-page-index",
+          "name": "Coastal vacation rentals",
+          "slug": "index"
+        },
+        {
+          "id": "salt-page-homes",
+          "name": "The Homes",
+          "slug": "homes"
+        },
+        {
+          "id": "salt-page-dune-house",
+          "name": "Dune House",
+          "slug": "dune-house"
+        },
+        {
+          "id": "salt-page-blue-shutter-cottage",
+          "name": "Blue Shutter Cottage",
+          "slug": "blue-shutter-cottage"
+        },
+        {
+          "id": "salt-page-coast",
+          "name": "The Coast",
+          "slug": "coast"
+        },
+        {
+          "id": "salt-page-plan-your-stay",
+          "name": "Plan Your Stay",
+          "slug": "plan-your-stay"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "0a2b4d746268f9d56fcfa7fad737ecef3abc8fa173782c4319dd8a84d679fe32",
+      "previewPage": "index.html",
+      "assetCount": 7,
+      "assetBytes": 18697454
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "architecture-studio",
+      "version": "1.0.1",
+      "name": "Architecture Studio",
+      "sampleName": "Common Ground",
+      "description": "Common Ground: a six-page architecture studio pilot in the selected Index direction. Native editable project records, shared styling, and demonstration content.",
+      "categories": [
+        "Architecture",
+        "Design"
+      ],
+      "pages": [
+        {
+          "id": "page-home",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "page-projects",
+          "name": "Projects",
+          "slug": "projects"
+        },
+        {
+          "id": "page-project-detail",
+          "name": "Project Detail",
+          "slug": "project-detail"
+        },
+        {
+          "id": "page-about",
+          "name": "About",
+          "slug": "about"
+        },
+        {
+          "id": "page-services",
+          "name": "Services",
+          "slug": "services"
+        },
+        {
+          "id": "page-contact",
+          "name": "Contact",
+          "slug": "contact"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "c8e4abe968f22425da0b49d549f6ddcc56b4ef51f4c8b01e738a3aa565053c1d",
+      "previewPage": "index.html",
+      "assetCount": 2,
+      "assetBytes": 5995933
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "coastal-rentals",
+      "version": "1.0.5",
+      "name": "Coastal Rental Collection",
+      "sampleName": "Marea",
+      "description": "A calm, image-led multi-property site for independent vacation-rental hosts.",
+      "categories": [
+        "Vacation rentals",
+        "Hospitality",
+        "Travel"
+      ],
+      "pages": [
+        {
+          "id": "page-home",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "page-stays",
+          "name": "Stays",
+          "slug": "stays"
+        },
+        {
+          "id": "page-stone-cove-house",
+          "name": "Stone Cove House",
+          "slug": "stone-cove-house"
+        },
+        {
+          "id": "page-pine-court-house",
+          "name": "Pine Court House",
+          "slug": "pine-court-house"
+        },
+        {
+          "id": "page-harbor-studio",
+          "name": "Harbor Studio",
+          "slug": "harbor-studio"
+        },
+        {
+          "id": "page-garden-casita",
+          "name": "Garden Casita",
+          "slug": "garden-casita"
+        },
+        {
+          "id": "page-services",
+          "name": "Guest services",
+          "slug": "services"
+        },
+        {
+          "id": "page-about",
+          "name": "About",
+          "slug": "about"
+        },
+        {
+          "id": "page-contact",
+          "name": "Contact",
+          "slug": "contact"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "310ea0f65a3304804ded57f5789f1d3734ea25b625505b51249bc32a834bae47",
+      "previewPage": "index.html",
+      "assetCount": 7,
+      "assetBytes": 1683264
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "culinary-school",
+      "version": "1.0.0",
+      "name": "Culinary & Fermentation School",
+      "sampleName": "Sorrel & Stone",
+      "description": "A five-page culinary, pastry, sourdough and botanical fermentation workshop school website with interactive curriculum tabs, workshop carousel, cohort calendar, studio gallery, instructor profiles and seat inquiry flow.",
+      "categories": [
+        "Education",
+        "Food-and-Drink",
+        "Workshops"
+      ],
+      "pages": [
+        {
+          "id": "sorrel-page-index",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "sorrel-page-workshops",
+          "name": "Workshops",
+          "slug": "workshops"
+        },
+        {
+          "id": "sorrel-page-calendar",
+          "name": "Calendar",
+          "slug": "calendar"
+        },
+        {
+          "id": "sorrel-page-about",
+          "name": "About",
+          "slug": "about"
+        },
+        {
+          "id": "sorrel-page-contact",
+          "name": "Contact",
+          "slug": "contact"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "619c8c5b62445a58fdf6b3ef6918c92b39681390a1d2cb9a8fe4d8543c551689",
+      "previewPage": "index.html",
+      "assetCount": 26,
+      "assetBytes": 6031539
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "architecture-studio",
+      "version": "2.0.0",
+      "name": "Architecture Studio",
+      "sampleName": "Common Ground",
+      "description": "A six-page architecture and adaptive reuse practice website with interactive typology tabs, project plates carousel, monograph case study gallery, material schedules, studio team profiles and commission inquiry flow.",
+      "categories": [
+        "Architecture",
+        "Design"
+      ],
+      "pages": [
+        {
+          "id": "page-home",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "page-projects",
+          "name": "Projects",
+          "slug": "projects"
+        },
+        {
+          "id": "page-project-detail",
+          "name": "Project Detail",
+          "slug": "project-detail"
+        },
+        {
+          "id": "page-about",
+          "name": "About",
+          "slug": "about"
+        },
+        {
+          "id": "page-services",
+          "name": "Services",
+          "slug": "services"
+        },
+        {
+          "id": "page-contact",
+          "name": "Contact",
+          "slug": "contact"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "e85529cde49937c2e82406fd829d6a2728256d5c15e8e2c23b9e588f6fb44fa3",
+      "previewPage": "index.html",
+      "assetCount": 27,
+      "assetBytes": 6340735
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "salt-house",
+      "version": "2.0.0",
+      "name": "Vacation Rental Collection",
+      "sampleName": "Salt House",
+      "description": "A six-page Mediterranean coastal holiday-home collection with interactive seasonal tabs, residence carousel, property lightbox galleries, tariff schedules, island field guide, host profiles and direct stay inquiry flow.",
+      "categories": [
+        "Vacation rentals",
+        "Hospitality"
+      ],
+      "pages": [
+        {
+          "id": "salt-page-index",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "salt-page-homes",
+          "name": "The Homes",
+          "slug": "homes"
+        },
+        {
+          "id": "salt-page-dune-house",
+          "name": "Dune House",
+          "slug": "dune-house"
+        },
+        {
+          "id": "salt-page-blue-shutter-cottage",
+          "name": "Blue Shutter Cottage",
+          "slug": "blue-shutter-cottage"
+        },
+        {
+          "id": "salt-page-coast",
+          "name": "The Coast",
+          "slug": "coast"
+        },
+        {
+          "id": "salt-page-plan-your-stay",
+          "name": "Plan Your Stay",
+          "slug": "plan-your-stay"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "d8cd00ad2178103cfad4c65b6e61013d1bbfc2132f4b6b04e55806cf2c22b3a3",
+      "previewPage": "index.html",
+      "assetCount": 26,
+      "assetBytes": 6330560
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "architecture-studio",
+      "version": "2.1.1",
+      "name": "Architecture Studio",
+      "sampleName": "Common Ground",
+      "description": "A six-page architecture and adaptive reuse practice website with interactive typology tabs, project plates carousel, monograph case study gallery, material schedules, studio team profiles and commission inquiry flow.",
+      "categories": [
+        "Architecture",
+        "Design"
+      ],
+      "pages": [
+        {
+          "id": "page-home",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "page-projects",
+          "name": "Projects",
+          "slug": "projects"
+        },
+        {
+          "id": "page-project-detail",
+          "name": "Project Detail",
+          "slug": "project-detail"
+        },
+        {
+          "id": "page-about",
+          "name": "About",
+          "slug": "about"
+        },
+        {
+          "id": "page-services",
+          "name": "Services",
+          "slug": "services"
+        },
+        {
+          "id": "page-contact",
+          "name": "Contact",
+          "slug": "contact"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "8a29310249a3e3162932bfb66bbfcde905016379dbbd4c2d94b246621c6ec43f",
+      "previewPage": "index.html",
+      "assetCount": 27,
+      "assetBytes": 6306528
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "salt-house",
+      "version": "2.1.1",
+      "name": "Vacation Rental Collection",
+      "sampleName": "Salt House",
+      "description": "A six-page Mediterranean coastal holiday-home collection with interactive seasonal tabs, residence carousel, property lightbox galleries, tariff schedules, island field guide, host profiles and direct stay inquiry flow.",
+      "categories": [
+        "Vacation rentals",
+        "Hospitality"
+      ],
+      "pages": [
+        {
+          "id": "salt-page-index",
+          "name": "Coastal vacation rentals",
+          "slug": "index"
+        },
+        {
+          "id": "salt-page-homes",
+          "name": "The Homes",
+          "slug": "homes"
+        },
+        {
+          "id": "salt-page-dune-house",
+          "name": "Dune House",
+          "slug": "dune-house"
+        },
+        {
+          "id": "salt-page-blue-shutter-cottage",
+          "name": "Blue Shutter Cottage",
+          "slug": "blue-shutter-cottage"
+        },
+        {
+          "id": "salt-page-coast",
+          "name": "The Coast",
+          "slug": "coast"
+        },
+        {
+          "id": "salt-page-plan-your-stay",
+          "name": "Plan Your Stay",
+          "slug": "plan-your-stay"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "274f1c5d48468136d34be60706a2b8727d5345ccedd533bc65b2b36b2dcfba25",
+      "previewPage": "index.html",
+      "assetCount": 26,
+      "assetBytes": 6307540
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "bramble-vet",
+      "version": "1.0.0",
+      "name": "Bramble Vet",
+      "sampleName": "Bramble Vet",
+      "description": "Single-page fear-free veterinary clinic landing site featuring a friendly split phone header, arch-masked patient portrait hero, click-to-play clinic video tour facade, ruled care pricing, care team slider, pet parent quotes, and appointment picker.",
+      "categories": [
+        "Pet Care & Health",
+        "One Page"
+      ],
+      "pages": [
+        {
+          "id": "newzpi1v1b",
+          "name": "Home",
+          "slug": "index"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "77bf1d06c8a0a24ee14ecf4f1c238727302d7332e2093d475e17df32dcf6fbf0",
+      "previewPage": "index.html",
+      "assetCount": 9,
+      "assetBytes": 830192
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "devon-park",
+      "version": "1.0.0",
+      "name": "Devon Park",
+      "sampleName": "Devon Park · Systems Engineer",
+      "description": "Swiss grid single-page portfolio and CV for an independent distributed systems engineer, featuring a desktop sticky identity sidebar, impact metrics, tag-filtered systems work, copyable benchmark code block, chronological career spine, and inquiry form.",
+      "categories": [
+        "Personal & CV",
+        "One Page"
+      ],
+      "pages": [
+        {
+          "id": "nex0qq1v9x",
+          "name": "Home",
+          "slug": "index"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "64bba78cb11d630cccb37ada586b735b00d3b589200b93482d9cdcffdc8b8cae",
+      "previewPage": "index.html",
+      "assetCount": 5,
+      "assetBytes": 131099
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "fieldwork-radio",
+      "version": "1.0.0",
+      "name": "Fieldwork Radio",
+      "sampleName": "Fieldwork Radio",
+      "description": "Broadsheet single-page site for an investigative audio documentary series featuring an inline playable episode player, tag-filtered audio archive, host byline strip, ruled live tour table, and tip-line intake.",
+      "categories": [
+        "Media & Podcast",
+        "One Page"
+      ],
+      "pages": [
+        {
+          "id": "newxvc1vy2",
+          "name": "Home",
+          "slug": "index"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "890245312749435d407d5104e9ce30a545439455d206b0f2b3b2c7ea92d6f928",
+      "previewPage": "index.html",
+      "assetCount": 7,
+      "assetBytes": 322143
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "kairn-climbing",
+      "version": "1.0.0",
+      "name": "Kairn Climbing",
+      "sampleName": "Kairn Climbing",
+      "description": "Single-page bouldering and strength gym landing site featuring an edge-to-edge split hero, kinetic grade marquee, steep wall zone breakdowns, ruled drop-in ledger, and horizontal waiver booking form.",
+      "categories": [
+        "Sports & Fitness",
+        "One Page"
+      ],
+      "pages": [
+        {
+          "id": "newvcz1vm4",
+          "name": "Home",
+          "slug": "index"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "c7cc66bf0581fa8cb8478f7d71f078215e5ac4b013b4512d45e2309176469cb9",
+      "previewPage": "index.html",
+      "assetCount": 5,
+      "assetBytes": 250157
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "maren-and-tomas",
+      "version": "1.0.0",
+      "name": "Maren & Tomás",
+      "sampleName": "Maren & Tomás · Lisbon 2027",
+      "description": "Single-page destination wedding invitation with centered monogram header, double-bordered linen poster hero, live countdown widget, vertical weekend itinerary spine, travel & venue map, and interactive RSVP form.",
+      "categories": [
+        "Weddings & Celebrations",
+        "One Page"
+      ],
+      "pages": [
+        {
+          "id": "nfdr481van",
+          "name": "Home",
+          "slug": "index"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "a967fd4a9bb1d1a47fe8a4d2a9b2f06050400952b4b45920ed572020b90c5f8d",
+      "previewPage": "index.html",
+      "assetCount": 8,
+      "assetBytes": 1000856
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "independent-studio",
+      "version": "2.0.10",
+      "name": "Independent Studio",
+      "sampleName": "Northline Studio",
+      "description": "A high-contrast four-page studio system for independent creative practices.",
+      "categories": [
+        "Studio",
+        "Services",
+        "Creative"
+      ],
+      "pages": [
+        {
+          "id": "page-home",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "page-about",
+          "name": "About",
+          "slug": "about"
+        },
+        {
+          "id": "page-services",
+          "name": "Services",
+          "slug": "services"
+        },
+        {
+          "id": "page-contact",
+          "name": "Contact",
+          "slug": "contact"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "0b78fc82e8f35fb74a0698b73593ba3155361aef71ee19b3d2a2723c875bc8bd",
+      "previewPage": "index.html",
+      "assetCount": 5,
+      "assetBytes": 628582
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "masuda-optical",
+      "version": "1.0.0",
+      "name": "MASUDA / 04",
+      "sampleName": "MASUDA / 04 — Sabae Titanium Eyewear",
+      "description": "Four-page Sabae titanium eyewear and clinical optometry editorial template featuring a 1240px four-tile editorial bento hero, interactive anatomical frame hotspot stage, dark obsidian hardware lineup with orthographic CAD elevations, native expanding photo strips (strips), pixel-aligned M-09 exterior-to-CAD compare workbench, standardized 21:8 architectural inner heroes, filterable 6-model catalog, finish swatch comparison cards, CMM sizing ledger, native clinical fitting stage switcher (switcher), Tokai high-index resin comparator, Sabae traceability film rows, boutique directory, and exam booking desk.",
+      "categories": [
+        "Fashion & Optics",
+        "Industrial Craft"
+      ],
+      "pages": [
+        {
+          "id": "msd-page-index",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "msd-page-frames",
+          "name": "Frames",
+          "slug": "frames"
+        },
+        {
+          "id": "msd-page-fitting",
+          "name": "Fitting & Optics",
+          "slug": "fitting"
+        },
+        {
+          "id": "msd-page-boutiques",
+          "name": "Sabae & Boutiques",
+          "slug": "boutiques"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "0d2f2cc7104ad9a112be239799d71bf06e696d14625c11f7c90c942d6d9a4838",
+      "previewPage": "index.html",
+      "assetCount": 28,
+      "assetBytes": 1117894
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "alder-and-silt",
+      "version": "1.0.0",
+      "name": "ALDER & SILT",
+      "sampleName": "ALDER & SILT — Ecological Landscape Architecture",
+      "description": "Four-page ecological landscape architecture and watershed civil practice featuring a floating mineral pill header, coastal elevation transect hero, interactive hover-preview monograph index, pixel-aligned LiDAR floodway compare scrubber, sticky-photo scrolling stewardship steps, subsurface soil horizon schematics, and site walk brief intake.",
+      "categories": [
+        "Landscape & Ecology",
+        "Architecture"
+      ],
+      "pages": [
+        {
+          "id": "aldr-page-index",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "aldr-page-sites",
+          "name": "Selected Sites",
+          "slug": "sites"
+        },
+        {
+          "id": "aldr-page-process",
+          "name": "Ecology & Process",
+          "slug": "process"
+        },
+        {
+          "id": "aldr-page-consultation",
+          "name": "Site Walk",
+          "slug": "consultation"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "53d58bbfbf540b701c78a3a76a88c91446f7db8dce8ebe035a5d8a680326d0ed",
+      "previewPage": "index.html",
+      "assetCount": 17,
+      "assetBytes": 3333937
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "mercer-quinn",
+      "version": "1.0.0",
+      "name": "MERCER QUINN",
+      "sampleName": "MERCER QUINN — Patent & AI Litigation LLP",
+      "description": "Four-page cross-border patent, silicon architecture, and AI systems trial counsel site featuring a centered masthead header, centered broadsheet hero with three-plate architectural triptych, law-firm practice grid beside framed consultation plate, interactive trial-partner spotlight roster, client-tabbed GC endorsements, live three-chambers world clocks, photo-paired practice tabs, dark code-first SPDX 3.0 provenance split, four-stage sprint trial rows, law review broadsheet front page, oral-argument audio booth dispatch, year-grouped amicus archive, multi-currency USD/EUR/GBP retainer tiers, interactive question pills, and centered ethics-wall intake desk.",
+      "categories": [
+        "Legal & Advisory",
+        "Enterprise Tech"
+      ],
+      "pages": [
+        {
+          "id": "mrq-page-index",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "mrq-page-practice",
+          "name": "Practice Areas",
+          "slug": "practice"
+        },
+        {
+          "id": "mrq-page-briefings",
+          "name": "Briefings",
+          "slug": "briefings"
+        },
+        {
+          "id": "mrq-page-conflict-check",
+          "name": "Conflict Check",
+          "slug": "conflict-check"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "01e2cf1e93c949bfdcba0b65a22c3eb7c69030049b2d79a352b4cc7c1a629f6b",
+      "previewPage": "index.html",
+      "assetCount": 20,
+      "assetBytes": 1716233
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "soraia-thermal",
+      "version": "1.0.0",
+      "name": "SORAIA",
+      "sampleName": "SORAIA — Thermal Basalt Reserve",
+      "description": "Four-page Iberian mountain bathhouse and geothermal travertine sanctuary featuring a fanned five-arch editorial hero, obsidian chapter-progress sanctuary frame, sanctuary film lightbox, categorised bathhouse ritual menu, borehole hydrochemical assay, architectural chamber slideshow, material swatch gallery, interactive session slot configurator, and etiquette host desk.",
+      "categories": [
+        "Wellness & Hospitality",
+        "Architecture"
+      ],
+      "pages": [
+        {
+          "id": "sra-page-index",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "sra-page-circuit",
+          "name": "Thermal Circuit",
+          "slug": "circuit"
+        },
+        {
+          "id": "sra-page-architecture",
+          "name": "Architecture",
+          "slug": "architecture"
+        },
+        {
+          "id": "sra-page-reserve",
+          "name": "Reserve",
+          "slug": "reserve"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "025fdb524482b0b8aabb90afbe233872518ffc92ce638c55c97d8bd9171966eb",
+      "previewPage": "index.html",
+      "assetCount": 25,
+      "assetBytes": 2307376
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "kestrel-cargo",
+      "version": "1.0.0",
+      "name": "KESTREL",
+      "sampleName": "KESTREL — Urban Cargo EV Engineering",
+      "description": "Four-page electric utility cargo bike and municipal fleet site featuring a 70vh full-bleed dark studio hero with docked 4-metric telemetry bar, standardized 44vh inner-page engineering headers, pixel-aligned exterior-to-X-Ray scrubber, CAN-Bus & dyno progress cards, 3 hardware macro cards, interactive hotspot chassis diagram, visual trim tabs, horizontal certification timeline, 6-hub depot network cards, and fleet pilot desk.",
+      "categories": [
+        "Hardware & Mobility",
+        "Industrial Craft"
+      ],
+      "pages": [
+        {
+          "id": "ksl-page-index",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "ksl-page-models",
+          "name": "Models & Specs",
+          "slug": "models"
+        },
+        {
+          "id": "ksl-page-drivetrain",
+          "name": "Drivetrain X-Ray",
+          "slug": "drivetrain"
+        },
+        {
+          "id": "ksl-page-fleet",
+          "name": "Test Ride & Fleet",
+          "slug": "fleet"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "5c4d5505c3ee4e02052b04d42de4fbc6fb249259112ef55be93849b96f073172",
+      "previewPage": "index.html",
+      "assetCount": 11,
+      "assetBytes": 439767
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "mercer-quinn",
+      "version": "1.0.1",
+      "name": "MERCER QUINN",
+      "sampleName": "MERCER QUINN — Patent & AI Litigation LLP",
+      "description": "Four-page cross-border patent, silicon architecture, and AI systems trial counsel site featuring a centered masthead header, centered broadsheet hero with three-plate architectural triptych, law-firm practice grid beside framed consultation plate, interactive trial-partner spotlight roster, client-tabbed GC endorsements, live three-chambers world clocks, photo-paired practice tabs, dark code-first SPDX 3.0 provenance split, four-stage sprint trial rows, law review broadsheet front page, oral-argument audio booth dispatch, year-grouped amicus archive, multi-currency USD/EUR/GBP retainer tiers, interactive question pills, and centered ethics-wall intake desk.",
+      "categories": [
+        "Legal & Advisory",
+        "Enterprise Tech"
+      ],
+      "pages": [
+        {
+          "id": "mrq-page-index",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "mrq-page-practice",
+          "name": "Practice Areas",
+          "slug": "practice"
+        },
+        {
+          "id": "mrq-page-briefings",
+          "name": "Briefings",
+          "slug": "briefings"
+        },
+        {
+          "id": "mrq-page-conflict-check",
+          "name": "Conflict Check",
+          "slug": "conflict-check"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "66020c984222016cdc3c2f52d0faa79c1624b42f10d3f69648a0a33405482081",
+      "previewPage": "index.html",
+      "assetCount": 20,
+      "assetBytes": 1716233
+    },
+    {
+      "format": "pagecraft.site-template.v1",
+      "id": "soraia-thermal",
+      "version": "1.0.1",
+      "name": "SORAIA",
+      "sampleName": "SORAIA — Thermal Basalt Reserve",
+      "description": "Four-page Iberian mountain bathhouse and geothermal travertine sanctuary featuring a fanned five-arch editorial hero, obsidian chapter-progress sanctuary frame, sanctuary film lightbox, categorised bathhouse ritual menu, borehole hydrochemical assay, architectural chamber slideshow, material swatch gallery, interactive session slot configurator, and etiquette host desk.",
+      "categories": [
+        "Wellness & Hospitality",
+        "Architecture"
+      ],
+      "pages": [
+        {
+          "id": "sra-page-index",
+          "name": "Home",
+          "slug": "index"
+        },
+        {
+          "id": "sra-page-circuit",
+          "name": "Thermal Circuit",
+          "slug": "circuit"
+        },
+        {
+          "id": "sra-page-architecture",
+          "name": "Architecture",
+          "slug": "architecture"
+        },
+        {
+          "id": "sra-page-reserve",
+          "name": "Reserve",
+          "slug": "reserve"
+        }
+      ],
+      "packageFile": "site.pagecraft-site.zip",
+      "packageSha256": "50d63fd31c3408cd1a23350fdc6a73ce46be66c18340a4f16981def6889be286",
+      "previewPage": "index.html",
+      "assetCount": 25,
+      "assetBytes": 2307376
     }
   ]
 }

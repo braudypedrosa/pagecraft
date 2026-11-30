@@ -54,9 +54,11 @@ import { TemplateDraftStore } from './template-draft-store.ts';
 import { TemplateAuthorGrants } from './template-authoring-grants.ts';
 import { stagingProposalGatewayUrl } from "./staging-environment.ts";
 import { recordTiming } from "./request-timing.ts";
-import { FileAccountDeletionLog, FileServerErrorLog, installCrashRecorder } from "./system-health.ts";
+import { FileAccountDeletionLog, FileServerErrorLog, installCrashRecorder, type ServerErrorLog } from "./system-health.ts";
+import { startErrorAlerts } from "./error-alerts.ts";
 import { GatewayBillingLedger, paddleBillingConfig } from "./paddle-billing.ts";
 import { GatewayPlanGrants } from "./plan-grants.ts";
+import { dnsHostClaims } from "./host-claims.ts";
 
 const here = dirname(fileURLToPath(import.meta.url));
 const repo = join(here, "..", "..");
@@ -98,6 +100,7 @@ async function pickStores(): Promise<{
   manualImports?: ManualImportReadFastPath;
   libraries?: LibraryStore;
   collaborationInvitations: CollaborationInvitationStore;
+  storageDeletionDrain?: (worker: string, limit?: number) => Promise<unknown>;
   /** The database gateway, when the stores use one. Billing needs it. */
   gateway?: import('./store-gateway.ts').PagecraftGateway;
 }> {
@@ -148,6 +151,7 @@ async function pickStores(): Promise<{
       manualImports: new GatewayManualImportReader(gateway),
       libraries: new GatewayLibraryStore(gateway),
       collaborationInvitations: new GatewayCollaborationInvitationStore(gateway),
+      storageDeletionDrain: (worker, limit = 25) => gateway.call("storage.drainDeletionOutbox", { worker, limit }),
       gateway,
     };
   }
@@ -204,6 +208,7 @@ const {
   manualImports,
   libraries,
   collaborationInvitations,
+  storageDeletionDrain,
   gateway: dataGateway,
 } = await pickStores();
 
@@ -433,6 +438,15 @@ if (backgroundWorkers) {
   void drainWordPressWebhooks();
 }
 
+const storageDeletionWorker = `pagecraft-storage-delete-${process.pid}-${crypto.randomUUID()}`;
+if (backgroundWorkers && storageDeletionDrain) {
+  const drainStorageDeletions = () => storageDeletionDrain(storageDeletionWorker, 25).catch((caught) =>
+    console.error("Storage deletion outbox could not be drained:", (caught as Error).message));
+  const storageDeletionTimer = setInterval(drainStorageDeletions, 5 * 60_000);
+  storageDeletionTimer.unref();
+  void drainStorageDeletions();
+}
+
 const invitationWorker =
   `pagecraft-invites-${process.pid}-${crypto.randomUUID()}`;
 let invitationDrainRunning = false;
@@ -548,8 +562,31 @@ if (noticeMail) {
 const reviews = new FilePublicationReviewStore(publicationRoot);
 const schedules = new FilePublicationScheduleStore(publicationRoot);
 const sendNotice = noticeMail ? smtpNoticeSender(noticeMail) : undefined;
+/* New server errors are emailed to PAGECRAFT_ALERT_EMAIL through the same SMTP settings, at most
+   once an hour (see error-alerts.ts). Off when either is missing. */
+const alertEmail = (process.env.PAGECRAFT_ALERT_EMAIL || "").trim();
+let alertingServerErrors: ServerErrorLog = serverErrors;
+if (alertEmail && noticeMail) {
+  alertingServerErrors = startErrorAlerts(serverErrors, {
+    send: smtpNoticeSender(noticeMail),
+    to: alertEmail,
+    statePath: join(resolve(publicationRoot), ".system-health", "alert-state.json"),
+    environment: EDITOR_HOST,
+  }).log;
+  console.log("alerts   new server errors are emailed (at most hourly)");
+} else if (alertEmail) {
+  console.warn("PAGECRAFT_ALERT_EMAIL is set but SMTP is not configured: error alert emails are off.");
+}
 const editorOrigin = process.env.EDITOR_ORIGIN ||
   (process.env.NODE_ENV === "production" ? `https://${EDITOR_HOST}` : undefined);
+const hostClaimSecret = process.env.PAGECRAFT_HOST_CLAIM_SECRET ||
+  process.env.PAGECRAFT_COOKIE_SECRET || process.env.DATABASE_GATEWAY_KEY;
+if (hostClaimSecret && hostClaimSecret.length < 32) {
+  console.warn("Custom-domain claims are off: the host claim secret must be at least 32 characters.");
+}
+const hostClaims = hostClaimSecret && hostClaimSecret.length >= 32
+  ? dnsHostClaims(hostClaimSecret)
+  : undefined;
 const scheduleRunnerKey = process.env.PAGECRAFT_SCHEDULE_RUNNER_KEY || undefined;
 if (scheduleRunnerKey && scheduleRunnerKey.length < 32) {
   throw new Error("PAGECRAFT_SCHEDULE_RUNNER_KEY must be at least 32 characters");
@@ -598,7 +635,7 @@ if (billing && backgroundWorkers) {
 }
 
 const app = createApp({
-  serverErrors,
+  serverErrors: alertingServerErrors,
   billing,
   accountDeletions: new FileAccountDeletionLog(join(resolve(publicationRoot), ".account-deletions")),
   componentGallery: EDITOR_HOST === "staging.itspagecraft.com" || process.env.NODE_ENV !== "production",
@@ -626,6 +663,7 @@ const app = createApp({
   editorHtml,
   editorHost: EDITOR_HOST,
   editorOrigin,
+  hostClaims,
   sendLink: mail ? smtpSender(mail) : undefined,
   sendNotice,
   secureCookies: process.env.NODE_ENV === "production",
@@ -639,6 +677,8 @@ const app = createApp({
   // Only when Cloudflare really fronts the origin; otherwise anyone can send CF-Connecting-IP.
   trustCloudflare: process.env.PAGECRAFT_TRUST_CLOUDFLARE === "1",
   cookieSecret: process.env.PAGECRAFT_COOKIE_SECRET || undefined,
+  // Shared by every process on a host even where no cookie secret is configured.
+  previewSigningSecret: process.env.PAGECRAFT_COOKIE_SECRET || process.env.DATABASE_GATEWAY_KEY || undefined,
   publications,
   hostedPublish,
   cloudMutations,

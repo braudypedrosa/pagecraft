@@ -6,7 +6,7 @@ export const WORKSPACE_CSS = `
 ${DIALOG_CSS}
 /* Shared menu and field-action contracts. Applies only to product chrome. */
 .pc-menu{--pc-menu-radius:7px;--pc-menu-item-radius:4px;padding:6px!important;border-radius:var(--pc-menu-radius)!important;row-gap:0}
-.pc-menu :is(a,button).pc-menu-item{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:34px;margin:0;padding:var(--pc-control-padding);border:0;border-radius:var(--pc-menu-item-radius);background:transparent;color:var(--pc-text,var(--text));font:var(--pc-type-control);text-align:left;text-decoration:none;box-shadow:none;filter:none}
+.pc-menu :is(a,button).pc-menu-item{box-sizing:border-box;display:flex;align-items:center;justify-content:flex-start;width:100%;min-height:var(--pc-control-compact);margin:0;padding:var(--pc-control-padding);border:0;border-radius:var(--pc-menu-item-radius);background:transparent;color:var(--pc-text,var(--text));font:var(--pc-type-control);text-align:left;text-decoration:none;box-shadow:none;filter:none}
 .pc-menu :is(a,button).pc-menu-item:hover{background:var(--pc-hover-bg);filter:none}
 .pc-menu :is(a,button).pc-menu-item:focus-visible{background:var(--pc-focus-bg)}
 .pc-menu .pc-menu-item.danger{color:var(--pc-danger,var(--risk-fg))}
@@ -52,23 +52,25 @@ ${DIALOG_CSS}
   --pc-section-title:var(--pc-text-section);
   --pc-dialog-title:var(--pc-text-dialog);
 }
-:is(.pages-workspace,.cms-workspace,.dashboard-app) .pc-workspace-head{
+:is(.pages-workspace,.cms-workspace,.dashboard-app,.pw) .pc-workspace-head{
   display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;
   gap:24px;padding:24px var(--pc-workspace-x);border-bottom:1px solid var(--pc-ui-border);
   background:var(--pc-ui-surface);flex-shrink:0;
 }
-:is(.pages-workspace,.cms-workspace,.dashboard-app) .pc-workspace-head h1{
+:is(.pages-workspace,.cms-workspace,.dashboard-app,.pw) .pc-workspace-head h1{
   font-family:var(--pc-ui-font);font-size:var(--pc-workspace-title);line-height:1.3;
   letter-spacing:-.02em;font-weight:700;margin:0;color:var(--pc-ui-text);overflow-wrap:anywhere;
 }
-:is(.pages-workspace,.cms-workspace,.dashboard-app) .pc-workspace-head p{
+:is(.pages-workspace,.cms-workspace,.dashboard-app,.pw) .pc-workspace-head p{
   font-size:var(--pc-control-font);line-height:1.5;margin:6px 0 0;color:var(--pc-ui-secondary);
 }
-:is(.pages-workspace,.cms-workspace,.dashboard-app) .pc-workspace-head :is(.btn,.pc-btn){
+:is(.pages-workspace,.cms-workspace,.dashboard-app,.pw) .pc-workspace-head :is(.btn,.pc-btn){
   min-height:var(--pc-control-editor);height:var(--pc-control-editor);padding:var(--pc-control-padding);
 }
 :is(.pages-workspace,.cms-workspace) .pc-workspace-body{padding:var(--pc-workspace-y) var(--pc-workspace-x)}
-.cms-workspace h2{font-size:var(--pc-section-title);line-height:1.4}
+.cms-workspace h2{font-size:var(--pc-section-title);line-height:1.4;font-weight:600}
+/* K3: editor headings are 600, like every other editor heading; Cloud pages keep their own. */
+:is(.pages-workspace,.cms-workspace,.pw) .pc-workspace-head h1{font-weight:600}
 .cms-workspace .cms-entry-row{padding:var(--pc-table-cell-padding);gap:16px}
 .cms-workspace .cms-entry-open{padding:0;font-weight:500}
 .cms-workspace .cms-entry-open b{font-weight:500}
@@ -79,10 +81,10 @@ ${DIALOG_CSS}
 .cms-workspace .cms-collections .btn:not(.primary):hover{background:var(--pc-ui-hover)}
 :is(.pages-workspace,.cms-workspace) :is(.ctl,.pc-custom-select-trigger){border-radius:var(--pc-control-radius)}
 .project-settings .mh{padding:24px var(--pc-workspace-x);min-height:104px}
-.project-settings #mTitle{font-size:var(--pc-workspace-title);line-height:1.3;font-weight:700}
+.project-settings #mTitle{font-size:var(--pc-workspace-title);line-height:1.3;font-weight:600}
 .project-settings .settings-nav{width:220px;flex-basis:220px;padding:24px 16px}
 .project-settings .settings-content{container-type:inline-size}
-.project-settings .settings-content h2{font-size:var(--pc-section-title);line-height:1.4}
+.project-settings .settings-content h2{font-size:var(--pc-section-title);line-height:1.4;font-weight:600}
 @container(max-width:560px){.project-settings .pc-field-grid{grid-template-columns:minmax(0,1fr)}}
 @media(max-width:1050px){.project-settings .settings-nav{width:146px;flex-basis:146px;padding:16px 8px}}
 
@@ -92,7 +94,6 @@ ${DIALOG_CSS}
 :is(.lrow.sel,.lrow.sel2,.lrow.region.live,.mcard.on,.pickrow.on,.navitem.on){
   --text-2:var(--pc-selection-muted);--text-3:var(--pc-selection-muted);
 }
-.dashboard-app .pc-settings-nav button[aria-selected="true"],
 .dashboard-app .pc-create-modal .pc-template-choice:has(input:checked),
 .dashboard-app .pc-template-choice:has(input:checked),
 .dashboard-app .pc-property-choice:has(input:checked){
@@ -126,10 +127,8 @@ ${DIALOG_CSS}
 .dashboard-app .pc-btn.danger:hover{background:var(--pc-danger-soft,var(--pc-hover-bg))}
 .dashboard-app .pc-workspace :is(h2,h3){letter-spacing:-.015em;line-height:1.4}
 .dashboard-app :is(.pc-settings-title,.pc-site-setting-copy,.pc-members-head,.pc-manage-summary,.pc-manage-section) h2{font-size:var(--pc-section-title)}
-.dashboard-app .pc-settings-layout{grid-template-columns:220px minmax(0,980px);gap:32px;padding-top:0}
-.dashboard-app .pc-settings-nav{top:0}
+.dashboard-app .pc-settings-layout{grid-template-columns:minmax(0,800px);padding-top:0}
 .dashboard-app .pc-settings-main{max-width:800px}
-.dashboard-app .pc-settings-nav button{font-family:var(--pc-ui-font);font-size:var(--pc-control-font);font-weight:500}
 .dashboard-app .pc-toolbar{margin-top:0}
 /* Empty results are message rows, not equal-height site cards. */
 .dashboard-app .pc-site-grid:has(>.pc-list-empty:not([hidden])){grid-auto-rows:auto}
@@ -178,8 +177,8 @@ ${DIALOG_CSS}
   .dashboard-app .pc-sub-pager{flex-wrap:wrap}
 }
 @media(max-width:700px){
-  :is(.pages-workspace,.cms-workspace,.dashboard-app) .pc-workspace-head{align-items:flex-start;gap:16px}
-  :is(.pages-workspace,.cms-workspace,.dashboard-app) .pc-workspace-head>div:first-child{flex-basis:100%}
+  :is(.pages-workspace,.cms-workspace,.dashboard-app,.pw) .pc-workspace-head{align-items:flex-start;gap:16px}
+  :is(.pages-workspace,.cms-workspace,.dashboard-app,.pw) .pc-workspace-head>div:first-child{flex-basis:100%}
   .dashboard-app .pc-sub-actions{margin-left:0;flex-wrap:wrap}
 }
 `;

@@ -31,16 +31,88 @@ test('known templates receive clear names and separate controlled facets', () =>
     siteTypes: string[];
   }> = [
     {
+      id: 'alder-and-silt',
+      name: 'ALDER & SILT · Landscape Architecture',
+      industries: ['Architecture & Design'],
+      siteTypes: ['Portfolio', 'Business'],
+    },
+    {
       id: 'architecture-studio',
       name: 'Common Ground · Architecture Studio',
       industries: ['Architecture & Design'],
       siteTypes: ['Portfolio', 'Business'],
     },
     {
+      id: 'bramble-vet',
+      name: 'Bramble Vet · Veterinary Clinic',
+      industries: ['Health & Wellness'],
+      siteTypes: ['Business'],
+    },
+    {
       id: 'coastal-rentals',
       name: 'Marea · Coastal Stays',
       industries: ['Travel & Hospitality'],
       siteTypes: ['Accommodation'],
+    },
+    {
+      id: 'culinary-school',
+      name: 'Sorrel & Stone · Culinary School',
+      industries: ['Education & Learning', 'Food & Drink'],
+      siteTypes: ['Education', 'Business'],
+    },
+    {
+      id: 'dental-clinic-a2',
+      name: 'Linden Dental · Dental Clinic',
+      industries: ['Health & Wellness'],
+      siteTypes: ['Business'],
+    },
+    {
+      id: 'devon-park',
+      name: 'Devon Park · Systems Engineer',
+      industries: ['Professional Services'],
+      siteTypes: ['Portfolio'],
+    },
+    {
+      id: 'fieldwork-radio',
+      name: 'Fieldwork Radio · Podcast & Live Show',
+      industries: ['Education & Learning'],
+      siteTypes: ['Portfolio', 'Business'],
+    },
+    {
+      id: 'kairn-climbing',
+      name: 'Kairn Climbing · Bouldering Gym',
+      industries: ['Health & Wellness'],
+      siteTypes: ['Business'],
+    },
+    {
+      id: 'kestrel-cargo',
+      name: 'KESTREL · Electric Cargo Mobility',
+      industries: ['Architecture & Design'],
+      siteTypes: ['Business'],
+    },
+    {
+      id: 'maren-and-tomas',
+      name: 'Maren & Tomás · Destination Wedding',
+      industries: ['Travel & Hospitality'],
+      siteTypes: ['Portfolio'],
+    },
+    {
+      id: 'masuda-optical',
+      name: 'MASUDA / 04 · Titanium Eyewear',
+      industries: ['Health & Wellness', 'Architecture & Design'],
+      siteTypes: ['Business', 'Portfolio'],
+    },
+    {
+      id: 'mercer-quinn',
+      name: 'MERCER QUINN · Patent & AI Litigation',
+      industries: ['Professional Services'],
+      siteTypes: ['Business'],
+    },
+    {
+      id: 'soraia-thermal',
+      name: 'SORAIA · Thermal Bathhouse',
+      industries: ['Health & Wellness', 'Travel & Hospitality'],
+      siteTypes: ['Business'],
     },
     {
       id: 'neighborhood-cafe',

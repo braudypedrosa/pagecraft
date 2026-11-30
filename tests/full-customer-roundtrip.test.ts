@@ -189,6 +189,36 @@ function fullDocument(): { doc: Doc; componentId: string; variantId: string } {
     C.N('form', { mode: 'external', action: 'https://example.test/submit', method: 'post', submit: 'Send roundtrip', fields: [{ type: 'email', label: 'Email', name: 'email', required: 1, width: 50 }, { type: 'select', label: 'Topic', name: 'topic', opts: 'One,Two', width: 50 }] }),
     C.N('accordion', { items: [{ q: 'Roundtrip question?', a: 'Roundtrip answer.' }], open: 'first', single: 1, marker: 'plus' }),
     C.N('embed', { html: '<iframe src="https://example.test/embed" title="Roundtrip embed"></iframe>', ratio: '16/9' }),
+    C.N('audio', { src: 'https://example.test/audio.mp3', title: 'Roundtrip episode', subtitle: 'Episode 1' }),
+    C.N('countdown', { target: '2030-06-15T18:00:00Z', done: 'Roundtrip live' }),
+    C.N('marquee', { speed: '24s' }, {}, [C.N('heading', { text: 'Roundtrip marquee', level: 'h3' })]),
+    C.N('filter', { group: 'roundtrip' }, {}, [
+      C.N('box', { tags: 'Feature' }, {}, [C.N('text', { html: '<p>Filter card.</p>' })]),
+    ]),
+    C.N('compare', { beforeSrc: 'https://example.test/before.webp', afterSrc: 'https://example.test/after.webp', beforeAlt: 'Before', afterAlt: 'After' }),
+    C.N('timeline', { orientation: 'horizontal', marker: 'numbers', items: [{ tag: '01', title: 'Step one', detail: 'Step details.' }] }),
+    C.N('progress', { showValue: 1, rounded: 1, items: [{ label: 'Efficiency', value: '91', unit: '%' }] }),
+    C.N('hotspot', { src: 'https://example.test/diagram.webp', alt: 'Diagram', items: [{ label: 'A', title: 'Part A', detail: 'Spec A', x: '45', y: '55' }] }),
+    C.N('strips', { items: [{ src: 'https://example.test/strip.webp', alt: 'Strip', tag: 'Metal', title: 'Cold swaging', detail: 'Swaged front.' }] }),
+    C.N('switcher', { stageLayout: 'rail', ratio: '3 / 2', items: [{ label: 'Phase A', meta: '15 min', title: 'Corneal map', detail: 'Wavefront scan.', src: 'https://example.test/stage.webp', alt: 'Stage view' }] }),
+    C.N('exhibit', { previewRatio: '4 / 3', items: [{ title: 'Headland Ledge', location: 'Cape Elizabeth', scope: '3.4 ac', year: '2025', href: 'https://example.test/work', src: 'https://example.test/exhibit.webp', alt: 'Exhibit plate' }] }),
+    C.N('scrolly', { stickyRatio: '4 / 3', items: [{ title: 'Soil Borings', detail: 'Percolation survey.', fact: '82 mm/hr', src: 'https://example.test/scrolly.webp', alt: 'Scrolly plate' }] }),
+    C.N('clocks', { hour12: 0, opens: '9', closes: '18', items: [{ city: 'London', tz: 'Europe/London', address: '14 Old Square', phone: '+44 20 7946 0110', href: 'https://example.test/map', linkLabel: 'Open in Maps', src: 'https://example.test/london.webp', alt: 'London office' }] }),
+    C.N('roster', { portraitRatio: '4 / 5', items: [{ name: 'Claire Mercer', role: 'Partner', seat: 'Washington', credential: 'Fed. Cir.', quote: 'Direct advocacy.', href: 'https://example.test/bio', linkLabel: 'Bio', src: 'https://example.test/p1.webp', alt: 'Claire' }] }),
+    C.N('tiers', { defaultCurrency: 'usd', items: [{ tierName: 'Audit', priceUsd: '$18,000', priceEur: '€16,500', priceGbp: '£14,200', period: 'tranche', summary: 'FTO audit.', features: 'Partner review', ctaText: 'Select', href: 'https://example.test/intake', featured: 1 }] }),
+    C.N('qapills', { pillAlign: 'center', items: [{ q: 'Why entity names first?', a: 'Ethics wall protection.', note: 'Rule 1.18', href: 'https://example.test/rules', linkLabel: 'Details' }] }),
+    C.N('dockbar', { submit: 'Screen', action: 'https://example.test/check', fields: [{ type: 'text', label: 'Entity', name: 'entity', required: 1 }] }),
+    C.N('arches', { items: [{ src: 'https://example.test/a1.webp', alt: 'Arch 1' }] }),
+    C.N('chapters', { frameRatio: '16 / 9', autoSeconds: '0', chapters: [{ chapterTitle: 'Caldarium', chapterSub: '40C', overlayText: 'Warm spring.', src: 'https://example.test/ch1.webp', alt: 'Caldarium' }] }),
+    C.N('slotpicker', { action: 'https://example.test/book', passes: [{ passName: 'Circuit', passMeta: '90m', unitPrice: '95', fixedTotal: 0 }], slots: [{ time: '06:30' }], fields: [{ type: 'email', label: 'Email', name: 'email', required: 1 }] }),
+    C.N('reel', { ratio: '9 / 16', arrows: 1, dots: 1, reels: [{ title: 'On the wheel', src: 'https://example.test/r1.webp', alt: 'Reel 1' }] }),
+    C.N('grow', { ratio: '3 / 4', speed: '36', cards: [{ title: 'Copper Light', subtitle: 'Portrait series', src: 'https://example.test/g1.webp', alt: 'Card 1' }] }),
+    C.N('deck', { ratio: '4 / 5', arrows: 1, deckCards: [{ tag: '01', title: 'Basalt', src: 'https://example.test/d1.webp', alt: 'Deck 1' }] }),
+    C.N('metrics', { stats: [{ prefix: '$', value: '4.2', suffix: 'M', label: 'Savings' }] }),
+    C.N('spotlight', { tiles: [{ tag: 'Edge', title: 'Static export', detail: 'Zero runtime.' }] }),
+    C.N('terminal', { title: 'cli — zsh', commands: [{ label: 'Install', cmd: 'npm i pagecraft', output: '✓ Ready' }] }),
+    C.N('tilt', { ratio: '4 / 5', tiltCards: [{ tag: '01', title: 'Cedar', detail: 'Timber.', src: 'https://example.test/t1.webp', alt: 'Cedar' }] }),
+    C.N('flip', { trigger: 'click', ratio: '4 / 5', flipCards: [{ tag: 'Spec', title: 'Pavilion', backTitle: 'Materials', detail: 'Basalt.', src: 'https://example.test/f1.webp', alt: 'Pavilion' }] }),
     C.N('divider'),
     C.N('spacer'),
     componentInstance,
@@ -222,14 +252,14 @@ function fullDocument(): { doc: Doc; componentId: string; variantId: string } {
 beforeEach(reset);
 
 describe('full customer document round trip', () => {
-  test('all 27 Add choices map to stable persisted module shapes', () => {
+  test('all 55 Add choices map to stable persisted module shapes', () => {
     const direct = Object.keys(C.DEF).filter(type => !['column', 'box'].includes(type));
     const choices = [
       ...direct,
       ...Object.keys(C.BASE),
     ];
-    expect(choices).toHaveLength(27);
-    expect(new Set(choices)).toHaveLength(27);
+    expect(choices).toHaveLength(55);
+    expect(new Set(choices)).toHaveLength(55);
     for (const choice of choices) {
       const node = C.makeFor(choice);
       expect(C.DEF[node.type], `${choice} did not create a real module`).toBeTruthy();

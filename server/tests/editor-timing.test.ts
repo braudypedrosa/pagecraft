@@ -30,7 +30,7 @@ test('editor exposes fixed phases and independent per-request correlation withou
     assert.equal(response.headers.get('cache-control'), 'private, no-store');
     const header = response.headers.get('server-timing') || '';
     assert.deepEqual(names(header).map(match => match[1]).sort(), [
-      'editor.access', 'editor.document', 'editor.schedules', 'editor.shell', 'editor.storage', 'editor.wordpress',
+      'editor.access', 'editor.assets', 'editor.document', 'editor.schedules', 'editor.shell', 'editor.storage', 'editor.wordpress',
     ]);
     assert.match(header, /server;dur=[\d.]+/);
     for (const match of names(header)) {
@@ -54,4 +54,21 @@ test('denied editor requests report only completed gate/document work and never 
   assert.equal(revoked.status, 404); // Membership denial does not reveal site existence.
   assert.doesNotMatch(revoked.headers.get('server-timing') || '', /editor\.(shell|storage|wordpress|schedules)/);
   assert.doesNotMatch(await revoked.text(), /window.PC_SERVER=/);
+});
+
+test('the dashboard and account pages report server timing; other paths and published hosts do not', async () => {
+  const f = await fixture();
+  const app = createApp({ auth: f.auth, store: new MemoryStore(), editorHtml: '<html></html>', editorHost: 'admin.test' });
+  const request = (path: string, host = 'admin.test') => app.request(`http://${host}${path}`, {
+    headers: { host, cookie: `pc_session=${f.token}` },
+  });
+  for (const path of ['/', '/account', '/notifications']) {
+    const header = (await request(path)).headers.get('server-timing') || '';
+    assert.match(header, /server;dur=[\d.]+/, path);
+    for (const secret of [f.user.id, f.user.email, f.token]) assert.equal(header.includes(secret), false, `${path} ${secret}`);
+  }
+  for (const path of ['/qa-site/', '/accounting', '/sign-in']) {
+    assert.equal((await request(path)).headers.get('server-timing'), null, path);
+  }
+  assert.equal((await request('/', 'published.test')).headers.get('server-timing'), null, 'published hosts stay quiet');
 });

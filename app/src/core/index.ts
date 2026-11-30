@@ -21,8 +21,9 @@ import type {
   Finding, FindingItemTarget, FindingTarget, RenderOpts, MenuItem, Slot, SlotHit, Control, FormField
 } from './types.ts';
 import { UI_TEXT_SIZES } from '../../../shared/ui-tokens.js';
-import { IC, svg, ICONS, ICON_PATHS, ICON_NAMES, iconSvg } from './icons.ts';
+import { IC, IC_VIEW, icStroke, PUBLISHED_GLYPHS, svg, ICONS, ICON_PATHS, ICON_NAMES, iconSvg } from './icons.ts';
 import { ANIM_CSS, ANIM_JS, ANIM_NAMES, ANIM_PFX, ANIM_SHA } from './anim.ts';
+import { ACCORDION_JS } from './accordion-motion.ts';
 /* `safeUrl` and the two markup cleaners live in their own module so the library import, which
    must not pull in this stateful core, shares the same answers. */
 import { safeUrl, safeRichUrl, stripScripts, cleanRich, richTextContent } from './safe-html.ts';
@@ -30,15 +31,25 @@ import { sha256 } from './libraries.ts';
 import { conciseHistoryLabel, inferHistoryAction } from './history-labels.ts';
 import { PUBLIC_DATE_CSS, PUBLIC_SELECT_CSS } from './public-form-controls-css.ts';
 import { PUBLIC_DATE_JS, PUBLIC_SELECT_JS } from './public-form-controls.generated.ts';
+import {
+  FLOATING_SECTION_CSS, AUDIO_CSS, AUDIO_JS, COUNTDOWN_CSS, COUNTDOWN_JS,
+  MARQUEE_CSS, FILTER_CSS, FILTER_JS, COMPARE_CSS, COMPARE_JS, TIMELINE_CSS,
+  PROGRESS_CSS, HOTSPOT_CSS, HOTSPOT_JS, STRIPS_CSS, STRIPS_JS, SWITCHER_CSS, SWITCHER_JS,
+  EXHIBIT_CSS, EXHIBIT_JS, SCROLLY_CSS, SCROLLY_JS, CLOCKS_CSS, CLOCKS_JS,
+  ROSTER_CSS, ROSTER_JS, TIERS_CSS, TIERS_JS, QAPILLS_CSS, QAPILLS_JS, DOCKBAR_CSS,
+  ARCHES_CSS, CHAPTERS_CSS, CHAPTERS_JS, SLOTPICKER_CSS, SLOTPICKER_JS, REEL_CSS, REEL_JS, GROW_CSS, GROW_JS,
+  DECK_CSS, DECK_JS, METRICS_CSS, METRICS_JS, SPOTLIGHT_CSS, SPOTLIGHT_JS,
+  TERMINAL_CSS, TERMINAL_JS, TILT_CSS, TILT_JS, FLIP_CSS, FLIP_JS
+} from './extra-widgets.ts';
 
 /* ---------------------------------------------------------------- utils */
 let _seq = 0;
 const uid = () => (_seq++, 'n' + Date.now().toString(36).slice(-5) + _seq.toString(36) + Math.floor(Math.random() * 1296).toString(36));
 const esc = (s: unknown) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-/** Nav menu and manual Breadcrumb are the two widgets whose links live in `props.items`.
+/** Nav menu, manual Breadcrumb, and Exhibit index are the widgets whose links live in `props.items`.
  * Keep every link traversal on this semantic predicate so review, page renames, rendering,
  * and Connected release migration cannot quietly disagree about one of them. */
-const hasItemHrefs = (node: Pick<PcNode, 'type'>) => node.type === 'nav' || node.type === 'crumbs';
+const hasItemHrefs = (node: Pick<PcNode, 'type'>) => node.type === 'nav' || node.type === 'crumbs' || node.type === 'exhibit' || node.type === 'clocks' || node.type === 'roster' || node.type === 'tiers' || node.type === 'qapills';
 
 /** A WordPress-owned destination is stored in the editor as a typed, target-neutral
  * reference. It is not a browser URL: `pageHref` converts it to the exact signed
@@ -239,7 +250,7 @@ const BUTTON_VARIANT_BASES: Record<string, Decls> = {
    the same units wherever it appears. */
 const U = {
   size: ['px', 'rem', 'em', 'vw'],
-  len: ['px', 'rem', '%', 'vw', 'vh'],
+  len: ['px', 'rem', '%', 'vw', 'vh', 'dvh', 'svh'],
   space: ['px', 'rem', '%'],
   radius: ['px', 'rem', '%'],
   line: ['', 'px', 'em', '%'],
@@ -471,11 +482,12 @@ const DEF: Record<string, WidgetDef> = {
   section: {
     label: 'Section', icon: 'section', level: 1,
     caps: ['spacing', 'decoration', 'effects', 'animation'],
-    make: () => ({ props: { tag: 'section', width: 'boxed', inner: '' }, css: { d: { ...BOX('72px', '24px', '72px', '24px') }, t: {}, m: { ...BOX('48px', '20px', '48px', '20px') } } }),
+    make: () => ({ props: { tag: 'section', width: 'boxed', inner: '', floating: 0 }, css: { d: { ...BOX('72px', '24px', '72px', '24px') }, t: {}, m: { ...BOX('48px', '20px', '48px', '20px') } } }),
     controls: {
       content: [
         { t: 'pick', k: 'width', label: 'Content width', opts: [['boxed', 'Boxed'], ['full', 'Full width']], text: 1 },
         { t: 'unit', c: 'min-height', label: 'Min height', layout: 'inline', r: 1, units: U.len },
+        { t: 'toggle', k: 'floating', label: 'Float over hero', note: 'Overlays this section at the top of the page so a header blends with a full-height hero.' },
         { t: 'select', k: 'tag', label: 'HTML tag', layout: 'inline', opts: [['section', 'section'], ['div', 'div'], ['header', 'header'], ['footer', 'footer'], ['main', 'main'], ['article', 'article'], ['aside', 'aside']] }
       ],
       style: []
@@ -523,7 +535,7 @@ const DEF: Record<string, WidgetDef> = {
     label: 'Slider', icon: 'slider', level: 2,
     caps: ['spacing', 'decoration', 'effects', 'animation'],
     make: () => ({
-      props: { arrows: 1, controlsPosition: 'sides', aria: 'Slides' },
+      props: { arrows: 1, controlsPosition: 'sides', pagination: 'dots', aria: 'Slides' },
       css: {
         d: { '--sl-gap': '24px', '--sl-w': 'calc((100% - 2 * var(--sl-gap,24px)) / 3)' },
         t: { '--sl-w': 'calc((100% - var(--sl-gap,24px)) / 2)' },
@@ -544,6 +556,7 @@ const DEF: Record<string, WidgetDef> = {
         },
         { t: 'unit', c: '--sl-gap', label: 'Gap', layout: 'inline', r: 1, units: U.space },
         { t: 'select', k: 'controlsPosition', label: 'Controls position', opts: [['sides', 'Beside slides'], ['bottom', 'Centered below']] },
+        { t: 'pick', k: 'pagination', label: 'Pagination', opts: [['dots', 'Dots'], ['progress', 'Progress bar']], text: 1 },
         { t: 'toggle', k: 'arrows', label: 'Arrow buttons',
           note: 'Hidden without JavaScript, where swiping and scrolling still work' },
         { t: 'text', k: 'aria', label: 'Region name', ph: 'Slides',
@@ -615,7 +628,7 @@ const DEF: Record<string, WidgetDef> = {
   },
 
   column: {
-    label: 'Column', icon: 'column', level: 3, alsoHolds: ['row', 'slider', 'box'],
+    label: 'Column', icon: 'column', level: 3, alsoHolds: ['row', 'slider', 'box', 'marquee', 'filter'],
     caps: ['spacing', 'decoration', 'effects', 'animation'],
     make: () => ({ props: {}, css: { d: { 'flex-grow': '100', [COLUMN_V_ALIGN]: 'follow', 'align-items': 'stretch', gap: '16px' }, t: {}, m: { 'flex-basis': '100%' } } }),
     controls: {
@@ -649,7 +662,7 @@ const DEF: Record<string, WidgetDef> = {
      do it: a link lived on a heading, a button or an image, so a clickable card meant a
      transparent button stretched over it. */
   box: {
-    label: 'Box', icon: 'section', level: 2, takes: 4, alsoHolds: ['box', 'row', 'slider', 'column'],
+    label: 'Box', icon: 'box', level: 2, takes: 4, alsoHolds: ['box', 'row', 'slider', 'column', 'marquee', 'filter'],
     caps: ['spacing', 'decoration', 'effects', 'animation'],
     make: () => ({ props: { layout: 'block', tag: 'div', link: '', target: '' }, css: { d: {}, t: {}, m: {} } }),
     controls: {
@@ -668,7 +681,8 @@ const DEF: Record<string, WidgetDef> = {
            common CSS grid surprise, and not one an author should have to know. */
         { t: 'select', c: 'grid-template-columns', label: 'Columns', r: 1, when: n => n.props.layout === 'grid', opts: GRID_COLS },
         { t: 'select', k: 'tag', label: 'HTML tag', layout: 'inline', when: n => !String(n.props.link || '').trim(), opts: [['div', 'div'], ['article', 'article'], ['aside', 'aside'], ['nav', 'nav'], ['header', 'header'], ['footer', 'footer'], ['main', 'main'], ['section', 'section'], ['ul', 'ul'], ['ol', 'ol'], ['li', 'li']] },
-        { t: 'link', k: 'link', label: 'Link', note: 'A whole box that is one link.' }
+        { t: 'link', k: 'link', label: 'Link', note: 'A whole box that is one link.' },
+        { t: 'text', k: 'tags', label: 'Filter tags', ph: 'Investigation, Science', when: inFilter }
       ],
       style: []
     }
@@ -763,7 +777,7 @@ const DEF: Record<string, WidgetDef> = {
         { t: 'text', k: 'source', label: 'Source URL', ph: 'https://…',
           note: 'Links the attribution, and records the source.' },
         { t: 'tstyle', k: 'ts', label: 'Text style' },
-        { t: 'pick', c: 'align-self', label: 'Alignment', r: 1, opts: [['flex-start', 'alignL'], ['center', 'alignC'], ['flex-end', 'alignR']] }
+        { t: 'pick', c: 'align-self', label: 'Alignment', r: 1, when: inFlow, opts: [['flex-start', 'alignL'], ['center', 'alignC'], ['flex-end', 'alignR']] }
       ],
       style: [
         { t: 'unit', c: 'font-size', label: 'Size', layout: 'inline', r: 1, units: U.size },
@@ -807,13 +821,15 @@ const DEF: Record<string, WidgetDef> = {
         { t: 'dims', label: 'Intrinsic size', note: 'Stops the page shifting as it loads.' },
         { t: 'text', k: 'caption', label: 'Caption', ph: 'Optional' },
         { t: 'link', k: 'link', label: 'Link' },
-        { t: 'pick', c: 'align-self', label: 'Alignment', r: 1, opts: [['flex-start', 'alignL'], ['center', 'alignC'], ['flex-end', 'alignR'], ['stretch', 'Fill']] },
+        { t: 'pick', c: 'align-self', label: 'Alignment', r: 1, when: inFlow, opts: [['flex-start', 'alignL'], ['center', 'alignC'], ['flex-end', 'alignR'], ['stretch', 'Fill']] },
         { t: 'toggle', k: 'lazy', label: 'Lazy load' }
       ],
       style: [
         { t: 'unit', c: 'width', label: 'Width', layout: 'inline', r: 1, units: U.len },
         { t: 'unit', c: 'height', label: 'Height', layout: 'inline', r: 1, units: U.len },
         { t: 'select', c: 'object-fit', label: 'Fit', r: 1, opts: [['cover', 'Cover'], ['contain', 'Contain'], ['fill', 'Fill'], ['none', 'None']] },
+        /* I10: only a cropping fit has a part to choose. */
+        { t: 'focal', c: 'object-position', label: 'Focal point', r: 1, when: cropsImage },
         { t: 'unit', c: 'border-radius', label: 'Radius', layout: 'inline', r: 1, units: U.radius },
         { t: 'slider', c: 'opacity', label: 'Opacity', r: 1, min: 0, max: 1, step: .01, raw: 1 },
         { t: 'opt', c: 'filter', label: 'Filter', r: 1, opts: FILTERS, ph: 'grayscale(1) blur(2px)' }
@@ -825,7 +841,7 @@ const DEF: Record<string, WidgetDef> = {
     label: 'Video', icon: 'video', level: 4,
     caps: ['spacing', 'effects', 'animation'],
     make: () => ({
-      props: { src: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', ratio: '16 / 9', autoplay: 0, loop: 0, muted: 1, controls: 1, poster: '', facade: 1 },
+      props: { src: 'https://www.youtube.com/watch?v=aqz-KE-bpKQ', ratio: '16 / 9', autoplay: 0, loop: 0, muted: 1, controls: 1, poster: '', facade: 1, lightbox: 0 },
       css: { d: { width: '100%', 'border-radius': '10px', overflow: 'hidden' }, t: {}, m: {} }
     }),
     controls: {
@@ -835,6 +851,7 @@ const DEF: Record<string, WidgetDef> = {
         { t: 'img', k: 'poster', label: 'Poster image' },
         { t: 'toggle', k: 'facade', label: 'Load player on click',
           when: n => !n.props.autoplay && ['youtube', 'vimeo'].includes(vidSrc(n.props).kind) },
+        { t: 'toggle', k: 'lightbox', label: 'Open in lightbox' },
         { t: 'toggle', k: 'controls', label: 'Show controls' },
         { t: 'toggle', k: 'autoplay', label: 'Autoplay',
           note: 'Autoplay videos play without sound.' },
@@ -868,7 +885,7 @@ const DEF: Record<string, WidgetDef> = {
         { t: 'link', k: 'link', label: 'Link' },
         { t: 'select', k: 'variant', label: 'Variant', opts: [['solid', 'Solid'], ['outline', 'Outline'], ['ghost', 'Ghost'], ['link', 'Text link']] },
         { t: 'select', k: 'icon', label: 'Trailing icon', opts: [['none', 'None'], ['arrow', 'Arrow'], ['check', 'Check'], ['plus', 'Plus']] },
-        { t: 'pick', c: 'align-self', label: 'Alignment', r: 1, opts: [['flex-start', 'alignL'], ['center', 'alignC'], ['flex-end', 'alignR'], ['stretch', 'Fill']] },
+        { t: 'pick', c: 'align-self', label: 'Alignment', r: 1, when: inFlow, opts: [['flex-start', 'alignL'], ['center', 'alignC'], ['flex-end', 'alignR'], ['stretch', 'Fill']] },
         {
           t: 'select', c: 'margin-top', label: 'Position', r: 1,
           opts: [['', 'Default'], ['0', 'In the normal flow'], ['auto', 'Push to column bottom']],
@@ -1253,7 +1270,7 @@ const DEF: Record<string, WidgetDef> = {
           note: 'Empty is hidden from screen readers.'
         },
         { t: 'link', k: 'link', label: 'Link' },
-        { t: 'pick', c: 'align-self', label: 'Alignment', r: 1, opts: [['flex-start', 'alignL'], ['center', 'alignC'], ['flex-end', 'alignR']] }
+        { t: 'pick', c: 'align-self', label: 'Alignment', r: 1, when: inFlow, opts: [['flex-start', 'alignL'], ['center', 'alignC'], ['flex-end', 'alignR']] }
       ],
       style: [
         { t: 'unit', c: '--icon-size', label: 'Glyph size', layout: 'inline', r: 1, units: U.size },
@@ -1273,7 +1290,7 @@ const DEF: Record<string, WidgetDef> = {
     label: 'Gallery', icon: 'gallery', level: 4,
     caps: ['spacing', 'decoration', 'effects', 'animation'],
     make: () => ({
-      props: { items: [], ratio: '4 / 3', fit: 'cover', lightbox: 1, lazy: 1, captions: 0 },
+      props: { items: [], galleryLayout: 'grid', ratio: '4 / 3', fit: 'cover', lightbox: 1, lazy: 1, captions: 0 },
       css: {
         d: { width: '100%', '--g-cols': '3', '--g-gap': '12px', '--g-radius': '10px' },
         t: {}, m: { '--g-cols': '2', '--g-gap': '8px' }
@@ -1282,6 +1299,7 @@ const DEF: Record<string, WidgetDef> = {
     controls: {
       content: [
         { t: 'imgs', k: 'items', label: 'Images' },
+        { t: 'pick', k: 'galleryLayout', label: 'Layout', opts: [['grid', 'Grid'], ['masonry', 'Masonry']], text: 1 },
         { t: 'unit', c: '--g-cols', label: 'Columns', r: 1, min: 1, integer: 1, units: [''], note: 'Responsive — set fewer on Tablet and Mobile.' },
         { t: 'select', k: 'ratio', label: 'Tile shape', opts: [['4 / 3', '4:3'], ['1 / 1', 'Square'], ['3 / 2', '3:2'], ['16 / 9', '16:9'], ['3 / 4', '3:4 portrait'], ['', 'Whatever each image is']] },
         { t: 'select', k: 'fit', label: 'Fit', opts: [['cover', 'Cover — fill and crop'], ['contain', 'Contain — fit inside']] },
@@ -1292,6 +1310,1327 @@ const DEF: Record<string, WidgetDef> = {
       style: [
         { t: 'unit', c: '--g-gap', label: 'Gap', layout: 'inline', r: 1, units: U.space },
         { t: 'unit', c: '--g-radius', label: 'Tile radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  audio: {
+    label: 'Audio', icon: 'audio', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: { src: '', title: 'Episode 01', subtitle: 'Field recording · 18 min', artwork: '', controls: 1, autoplay: 0, loop: 0 },
+      css: {
+        d: {
+          width: '100%', '--au-bg': cvar('surface'), '--au-text': cvar('ink'),
+          '--au-muted': cvar('muted'), '--au-accent': cvar('ink'), '--au-accent-ink': cvar('surface'),
+          '--au-line': cvar('line'), '--au-radius': '12px'
+        }, t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'text', k: 'src', label: 'Audio URL', ph: 'https://.../episode.mp3 or asset:...' },
+        { t: 'text', k: 'title', label: 'Track title', ph: 'Episode title' },
+        { t: 'text', k: 'subtitle', label: 'Subtitle', ph: 'Show, artist or duration' },
+        { t: 'img', k: 'artwork', label: 'Artwork' },
+        { t: 'toggle', k: 'controls', label: 'Show full player bar' },
+        { t: 'toggle', k: 'loop', label: 'Loop' },
+        { t: 'toggle', k: 'autoplay', label: 'Autoplay' }
+      ],
+      style: [
+        { t: 'color', c: '--au-bg', label: 'Background', r: 1 },
+        { t: 'color', c: '--au-text', label: 'Text colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--au-accent', label: 'Button fill', r: 1, layout: 'inline' },
+        { t: 'color', c: '--au-accent-ink', label: 'Button icon', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--au-radius', label: 'Radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  countdown: {
+    label: 'Countdown', icon: 'countdown', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        target: '2027-09-18T16:00:00Z', done: 'Event started',
+        showSeconds: 1, display: 'cards',
+        lblDays: 'Days', lblHours: 'Hours', lblMins: 'Mins', lblSecs: 'Secs'
+      },
+      css: {
+        d: {
+          width: '100%', '--cd2-card': cvar('surface'), '--cd2-text': cvar('ink'),
+          '--cd2-num': cvar('ink'), '--cd2-muted': cvar('muted'),
+          '--cd2-line': cvar('line'), '--cd2-radius': '10px', '--cd2-gap': '12px'
+        }, t: {}, m: { '--cd2-gap': '8px' }
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'text', k: 'target', label: 'Target ISO date', ph: '2027-09-18T16:00:00Z',
+          note: 'ISO 8601 date and time, for example 2027-09-18T16:00:00Z.' },
+        { t: 'text', k: 'done', label: 'Completed message', ph: 'Event started' },
+        { t: 'select', k: 'display', label: 'Layout', opts: [['cards', 'Metric cards'], ['inline', 'Inline strip']] },
+        { t: 'toggle', k: 'showSeconds', label: 'Show seconds' },
+        { t: 'text', k: 'lblDays', label: 'Days label', ph: 'Days' },
+        { t: 'text', k: 'lblHours', label: 'Hours label', ph: 'Hours' },
+        { t: 'text', k: 'lblMins', label: 'Minutes label', ph: 'Mins' },
+        { t: 'text', k: 'lblSecs', label: 'Seconds label', ph: 'Secs', when: n => n.props.showSeconds !== 0 }
+      ],
+      style: [
+        { t: 'color', c: '--cd2-card', label: 'Card background', r: 1 },
+        { t: 'color', c: '--cd2-num', label: 'Number colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--cd2-muted', label: 'Label colour', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--cd2-num-size', label: 'Number size', layout: 'inline', r: 1, units: U.size },
+        { t: 'unit', c: '--cd2-gap', label: 'Gap', layout: 'inline', r: 1, units: U.space },
+        { t: 'unit', c: '--cd2-radius', label: 'Card radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  marquee: {
+    label: 'Marquee', icon: 'marquee', level: 2, takes: 4, alsoHolds: ['box', 'row', 'slider', 'column'],
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: { dir: 'left', speed: '28s', gap: '32px', pause: 1, fade: 1 },
+      css: { d: { width: '100%' }, t: {}, m: {} }
+    }),
+    controls: {
+      content: [
+        { t: 'pick', k: 'dir', label: 'Direction', opts: [['left', 'Left'], ['right', 'Right']], text: 1 },
+        { t: 'text', k: 'speed', label: 'Cycle duration', ph: '28s',
+          note: 'Time for one full loop, for example 28s or 45s.' },
+        { t: 'text', k: 'gap', label: 'Item gap', ph: '32px' },
+        { t: 'toggle', k: 'pause', label: 'Pause on hover and focus' },
+        { t: 'toggle', k: 'fade', label: 'Fade strip edges' }
+      ],
+      style: [
+        { t: 'unit', c: '--mq-gap', label: 'Gap override', layout: 'inline', r: 1, units: U.space }
+      ]
+    }
+  },
+
+  filter: {
+    label: 'Tag filter', icon: 'filter', level: 2, takes: 4, alsoHolds: ['box', 'row', 'slider', 'column'],
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: { group: 'default', all: 'All', tags: '', align: 'start' },
+      css: {
+        d: {
+          width: '100%', '--fl-gap': '20px', '--fl-accent': cvar('ink'),
+          '--fl-accent-ink': cvar('surface'), '--fl-line': cvar('line'),
+          '--fl-btn-text': cvar('ink'), '--fl-pill-radius': '999px'
+        }, t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'text', k: 'group', label: 'Group key', ph: 'default' },
+        { t: 'text', k: 'all', label: 'Reset tab label', ph: 'All' },
+        { t: 'text', k: 'tags', label: 'Tag tabs', ph: 'Investigation, Fieldwork, Archive',
+          note: 'Comma-separated tags, or leave blank to discover tags from child Boxes.' },
+        { t: 'pick', k: 'align', label: 'Tab alignment', opts: [['start', 'alignL'], ['center', 'alignC'], ['end', 'alignR']] }
+      ],
+      style: [
+        { t: 'select', c: '--fl-cols', label: 'Card columns', r: 1, opts: [['', 'Auto / stacked'], ['repeat(2, minmax(0, 1fr))', '2 columns'], ['repeat(3, minmax(0, 1fr))', '3 columns'], ['repeat(4, minmax(0, 1fr))', '4 columns']] },
+        { t: 'unit', c: '--fl-gap', label: 'Gap', layout: 'inline', r: 1, units: U.space },
+        { t: 'color', c: '--fl-accent', label: 'Active tab fill', r: 1 },
+        { t: 'color', c: '--fl-accent-ink', label: 'Active tab text', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--fl-pill-radius', label: 'Tab radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  compare: {
+    label: 'Image compare', icon: 'compare', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        beforeSrc: '', afterSrc: '',
+        beforeAlt: 'Before comparison view', afterAlt: 'After comparison view',
+        beforeLabel: 'Before', afterLabel: 'After', labels: 1, ratio: '16 / 9', position: '50'
+      },
+      css: {
+        d: { width: '100%', '--cmp-accent': '#ffffff', '--cmp-ink': '#111311', '--cmp-radius': '12px' },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'img', k: 'beforeSrc', label: 'Before image' },
+        { t: 'text', k: 'beforeAlt', label: 'Before alt text', ph: 'Describe before view' },
+        { t: 'toggle', k: 'labels', label: 'Show labels' },
+        { t: 'text', k: 'beforeLabel', label: 'Before badge', ph: 'Before', when: n => n.props.labels !== 0 && n.props.labels !== false },
+        { t: 'img', k: 'afterSrc', label: 'After image' },
+        { t: 'text', k: 'afterAlt', label: 'After alt text', ph: 'Describe after view' },
+        { t: 'text', k: 'afterLabel', label: 'After badge', ph: 'After', when: n => n.props.labels !== 0 && n.props.labels !== false },
+        { t: 'select', k: 'ratio', label: 'Aspect ratio', opts: [['16 / 9', '16:9'], ['4 / 3', '4:3'], ['3 / 2', '3:2'], ['3 / 4', '3:4 portrait'], ['1 / 1', 'Square'], ['21 / 9', '21:9']] },
+        { t: 'unit', k: 'position', label: 'Initial split (%)', integer: 1, min: 0, max: 100, units: [''] }
+      ],
+      style: [
+        { t: 'color', c: '--cmp-accent', label: 'Handle & divider', r: 1, layout: 'inline' },
+        { t: 'color', c: '--cmp-ink', label: 'Handle icon', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--cmp-radius', label: 'Radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  timeline: {
+    label: 'Timeline', icon: 'timeline', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        orientation: 'vertical', marker: 'numbers',
+        items: [
+          { tag: 'Phase 01', title: 'Initial assessment', detail: 'Outline what happens during the first stage.' },
+          { tag: 'Phase 02', title: 'Build & review', detail: 'Document key milestones along the timeline.' },
+          { tag: 'Phase 03', title: 'Delivery & handoff', detail: 'Close out with verification and next steps.' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--tl-accent': cvar('ink'), '--tl-accent-ink': cvar('bg'),
+          '--tl-line': cvar('line'), '--tl-card': cvar('surface'),
+          '--tl-ink': cvar('ink'), '--tl-muted': cvar('muted'),
+          '--tl-gap': '22px', '--tl-radius': '10px', '--tl-title-size': '18px', '--tl-body-size': '15px'
+        },
+        t: {}, m: { '--tl-gap': '16px' }
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'pick', k: 'orientation', label: 'Orientation', opts: [['vertical', 'Vertical'], ['horizontal', 'Horizontal']], text: 1 },
+        { t: 'select', k: 'marker', label: 'Markers', opts: [['numbers', 'Numbers'], ['dots', 'Dots']] },
+        {
+          t: 'qa', k: 'items', label: 'Milestones', addLabel: 'Add milestone',
+          rowFields: [
+            { k: 'tag', label: 'Phase tag', ph: 'Phase 01', def: 'Next step' },
+            { k: 'title', label: 'Title', ph: 'Milestone title', def: 'New milestone' },
+            { k: 'detail', label: 'Details', ph: 'Description', def: '', area: 1 }
+          ]
+        }
+      ],
+      style: [
+        { t: 'color', c: '--tl-accent', label: 'Marker accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tl-accent-ink', label: 'Marker text', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tl-line', label: 'Spine & border', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tl-card', label: 'Card fill', r: 1 },
+        { t: 'color', c: '--tl-ink', label: 'Title colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tl-muted', label: 'Body colour', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--tl-gap', label: 'Step gap', layout: 'inline', r: 1, units: U.space },
+        { t: 'unit', c: '--tl-radius', label: 'Card radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  progress: {
+    label: 'Progress bars', icon: 'progress', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        showValue: 1, rounded: 1,
+        items: [
+          { label: 'Completion rate', value: '88', unit: '%' },
+          { label: 'Target benchmark', value: '72', unit: '%' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--pg-fill': cvar('brand'), '--pg-track': cvar('line'),
+          '--pg-text': cvar('ink'), '--pg-muted': cvar('muted'),
+          '--pg-height': '10px', '--pg-gap': '16px', '--pg-radius': '999px'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        {
+          t: 'qa', k: 'items', label: 'Meters', addLabel: 'Add bar',
+          rowFields: [
+            { k: 'label', label: 'Label', ph: 'Metric name', def: 'New metric' },
+            { k: 'value', label: 'Value (0–100)', ph: '75', def: '75' },
+            { k: 'unit', label: 'Unit', ph: '%', def: '%' }
+          ]
+        },
+        { t: 'toggle', k: 'showValue', label: 'Show numeric value' },
+        { t: 'toggle', k: 'rounded', label: 'Pill ends' }
+      ],
+      style: [
+        { t: 'color', c: '--pg-fill', label: 'Fill colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--pg-track', label: 'Track colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--pg-text', label: 'Label colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--pg-muted', label: 'Value colour', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--pg-height', label: 'Bar height', layout: 'inline', r: 1, units: U.size },
+        { t: 'unit', c: '--pg-gap', label: 'Row gap', layout: 'inline', r: 1, units: U.space }
+      ]
+    }
+  },
+
+  hotspot: {
+    label: 'Image hotspots', icon: 'hotspot', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        src: '', alt: '', w: '', h: '', ratio: '',
+        items: [
+          { label: '01', title: 'Primary detail', detail: 'Click pin markers to inspect technical specifications.', x: '38', y: '48' },
+          { label: '02', title: 'Secondary detail', detail: 'Position markers anywhere across the diagram.', x: '66', y: '62' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--hs-pin': cvar('ink'), '--hs-pin-ink': '#ffffff', '--hs-ring': '#ffffff',
+          '--hs-card': cvar('bg'), '--hs-card-ink': cvar('ink'), '--hs-line': cvar('line'), '--hs-radius': '12px'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'img', k: 'src', label: 'Diagram / Photo' },
+        { t: 'text', k: 'alt', label: 'Alt text', ph: 'Describe the diagram or product view' },
+        { t: 'dims', label: 'Intrinsic size' },
+        { t: 'select', k: 'ratio', label: 'Aspect ratio', opts: [['', 'Natural image ratio'], ['16 / 9', '16:9'], ['4 / 3', '4:3'], ['3 / 2', '3:2'], ['1 / 1', 'Square']] },
+        {
+          t: 'qa', k: 'items', label: 'Hotspot pins', addLabel: 'Add pin',
+          rowFields: [
+            { k: 'label', label: 'Pin badge', ph: '01', def: '03' },
+            { k: 'title', label: 'Callout title', ph: 'Feature name', def: 'New callout' },
+            { k: 'x', label: 'X position (%)', ph: '50', def: '50' },
+            { k: 'y', label: 'Y position (%)', ph: '50', def: '50' },
+            { k: 'detail', label: 'Details', ph: 'Callout copy', def: '', area: 1 }
+          ]
+        }
+      ],
+      style: [
+        { t: 'color', c: '--hs-pin', label: 'Pin fill', r: 1, layout: 'inline' },
+        { t: 'color', c: '--hs-pin-ink', label: 'Pin text', r: 1, layout: 'inline' },
+        { t: 'color', c: '--hs-ring', label: 'Pin border', r: 1, layout: 'inline' },
+        { t: 'color', c: '--hs-card', label: 'Popover background', r: 1 },
+        { t: 'color', c: '--hs-card-ink', label: 'Popover text', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--hs-radius', label: 'Image radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  strips: {
+    label: 'Expanding strips', icon: 'strips', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        trigger: 'click',
+        captions: 1,
+        open: '50',
+        reach: '35',
+        bounce: '10',
+        items: [
+          { src: '', alt: '', tag: '', title: 'First panel', detail: 'Add a short description of what this image shows.' },
+          { src: '', alt: '', tag: '', title: 'Second panel', detail: 'Visitors select a panel to expand it.' },
+          { src: '', alt: '', tag: '', title: 'Third panel', detail: 'Use one clear image for each panel.' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--st-height': '520px', '--st-gap': '10px', '--st-radius': '14px',
+          '--st-bg': '#16191D', '--st-ink': '#FFFFFF', '--st-accent': cvar('brand'), '--st-tag': '#F7B084'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'pick', k: 'trigger', label: 'Interaction', opts: [['click', 'Click'], ['hover', 'Hover']], text: 1 },
+        { t: 'toggle', k: 'captions', label: 'Show captions' },
+        {
+          t: 'qa', k: 'items', label: 'Strips', addLabel: 'Add strip',
+          rowFields: [
+            { k: 'title', label: 'Title', ph: 'Panel title', def: 'New panel' },
+            { k: 'tag', label: 'Metadata tag', ph: 'Optional footnote', def: '' },
+            { k: 'src', label: 'Photo', ph: 'asset:photo', def: '', img: 1 },
+            { k: 'alt', label: 'Alt text', ph: 'Describe the photo', def: '' },
+            { k: 'detail', label: 'Details', ph: 'Short description', def: '', area: 1 }
+          ]
+        }
+      ],
+      style: [
+        { t: 'slider', k: 'open', label: 'Expand amount', min: 0, max: 100, step: 5, raw: 1 },
+        { t: 'slider', k: 'reach', label: 'Neighbor swell', min: 0, max: 100, step: 5, raw: 1 },
+        { t: 'slider', k: 'bounce', label: 'Spring bounce', min: 0, max: 100, step: 5, raw: 1 },
+        { t: 'unit', c: '--st-height', label: 'Strip height', layout: 'inline', r: 1, units: U.size },
+        { t: 'unit', c: '--st-gap', label: 'Panel gap', layout: 'inline', r: 1, units: U.space },
+        { t: 'unit', c: '--st-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'color', c: '--st-bg', label: 'Backdrop', r: 1, layout: 'inline' },
+        { t: 'color', c: '--st-ink', label: 'Text colour', r: 1, layout: 'inline', when: n => n.props.captions !== 0 && n.props.captions !== false },
+        { t: 'color', c: '--st-accent', label: 'Focus accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--st-tag', label: 'Tag colour', r: 1, layout: 'inline', when: n => n.props.captions !== 0 && n.props.captions !== false }
+      ]
+    }
+  },
+
+  switcher: {
+    label: 'Stage switcher', icon: 'switcher', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        stageLayout: 'rail', ratio: '3 / 2',
+        items: [
+          { label: 'First step', meta: 'Step 1', title: 'What happens first', detail: 'Describe this step in a sentence or two.', src: '', alt: '', pos: '50% 50%' },
+          { label: 'Second step', meta: 'Step 2', title: 'What happens next', detail: 'Each step shows its own image and caption.', src: '', alt: '', pos: '50% 50%' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--sw-accent': cvar('brand'), '--sw-surface': cvar('surface'),
+          '--sw-ink': cvar('ink'), '--sw-muted': cvar('muted'), '--sw-line': cvar('line'),
+          '--sw-radius': '14px', '--sw-gap': '36px'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'select', k: 'stageLayout', label: 'Navigation style', opts: [['rail', 'Vertical step rail'], ['tabs', 'Horizontal tabs']] },
+        { t: 'select', k: 'ratio', label: 'Stage ratio', opts: [['3 / 2', '3:2'], ['16 / 9', '16:9'], ['4 / 3', '4:3'], ['16 / 10', '16:10'], ['1 / 1', 'Square']] },
+        {
+          t: 'qa', k: 'items', label: 'Stages', addLabel: 'Add stage',
+          rowFields: [
+            { k: 'label', label: 'Step button', ph: 'Step title', def: 'New stage' },
+            { k: 'meta', label: 'Meta', ph: 'Duration or step', def: '' },
+            { k: 'title', label: 'Caption heading', ph: 'Stage headline', def: 'Stage overview' },
+            { k: 'src', label: 'Stage photo', ph: 'asset:photo', def: '', img: 1 },
+            { k: 'alt', label: 'Alt text', ph: 'Describe stage visual', def: '' },
+            { k: 'pos', label: 'Object position', ph: '50% 50%', def: '50% 50%' },
+            { k: 'detail', label: 'Details', ph: 'Stage description', def: '', area: 1 }
+          ]
+        }
+      ],
+      style: [
+        { t: 'color', c: '--sw-accent', label: 'Active accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sw-surface', label: 'Stage surface', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sw-ink', label: 'Text colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sw-muted', label: 'Muted colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sw-line', label: 'Border line', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--sw-radius', label: 'Stage radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'unit', c: '--sw-gap', label: 'Split gap', layout: 'inline', r: 1, units: U.space }
+      ]
+    }
+  },
+
+  exhibit: {
+    label: 'Exhibit index', icon: 'exhibit', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        previewRatio: '4 / 3',
+        items: [
+          { title: 'First project', location: 'City', scope: 'What you did', year: '', href: '', src: '', alt: '' },
+          { title: 'Second project', location: 'City', scope: 'What you did', year: '', href: '', src: '', alt: '' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--ex-accent': cvar('brand'), '--ex-surface': cvar('surface'),
+          '--ex-ink': cvar('ink'), '--ex-muted': cvar('muted'), '--ex-line': cvar('line'),
+          '--ex-radius': '12px'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'select', k: 'previewRatio', label: 'Preview ratio', opts: [['4 / 3', '4:3'], ['3 / 2', '3:2'], ['16 / 10', '16:10'], ['1 / 1', 'Square']] },
+        {
+          t: 'qa', k: 'items', label: 'Entries', addLabel: 'Add entry',
+          rowFields: [
+            { k: 'title', label: 'Project title', ph: 'Project or monograph title', def: 'New entry' },
+            { k: 'location', label: 'Location', ph: 'City or region', def: '' },
+            { k: 'scope', label: 'Scope', ph: 'Acreage or discipline', def: '' },
+            { k: 'year', label: 'Year', ph: '2025', def: '2025' },
+            { k: 'href', label: 'Link URL', ph: 'sites.html#entry', def: '' },
+            { k: 'src', label: 'Preview image', ph: 'asset:preview', def: '', img: 1 },
+            { k: 'alt', label: 'Alt text', ph: 'Describe preview visual', def: '' }
+          ]
+        }
+      ],
+      style: [
+        { t: 'color', c: '--ex-accent', label: 'Accent colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--ex-surface', label: 'Preview surface', r: 1, layout: 'inline' },
+        { t: 'color', c: '--ex-ink', label: 'Text colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--ex-muted', label: 'Muted colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--ex-line', label: 'Rule line', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--ex-radius', label: 'Preview radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  scrolly: {
+    label: 'Sticky steps', icon: 'scrolly', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        stickyRatio: '4 / 3',
+        items: [
+          { title: 'First step', detail: 'Describe this step. Its image stays in view while visitors read.', fact: '', src: '', alt: '' },
+          { title: 'Second step', detail: 'The image changes as visitors scroll to the next step.', fact: '', src: '', alt: '' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--sc-accent': cvar('ink'), '--sc-surface': cvar('surface'),
+          '--sc-ink': cvar('ink'), '--sc-muted': cvar('muted'), '--sc-line': cvar('line'),
+          '--sc-radius': '14px', '--sc-gap': '44px'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'select', k: 'stickyRatio', label: 'Sticky frame ratio', opts: [['4 / 3', '4:3'], ['3 / 2', '3:2'], ['16 / 10', '16:10'], ['16 / 9', '16:9'], ['1 / 1', 'Square']] },
+        {
+          t: 'qa', k: 'items', label: 'Scrolling steps', addLabel: 'Add step',
+          rowFields: [
+            { k: 'title', label: 'Step heading', ph: 'Step title', def: 'New step' },
+            { k: 'fact', label: 'Metric note', ph: 'Key specification', def: '' },
+            { k: 'src', label: 'Stage image', ph: 'asset:stage', def: '', img: 1 },
+            { k: 'alt', label: 'Alt text', ph: 'Describe stage visual', def: '' },
+            { k: 'detail', label: 'Step narrative', ph: 'Describe what happens in this phase', def: '', area: 1 }
+          ]
+        }
+      ],
+      style: [
+        { t: 'color', c: '--sc-accent', label: 'Active accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sc-surface', label: 'Card surface', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sc-ink', label: 'Text colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sc-muted', label: 'Muted colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sc-line', label: 'Border line', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--sc-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'unit', c: '--sc-gap', label: 'Column gap', layout: 'inline', r: 1, units: U.space }
+      ]
+    }
+  },
+
+  clocks: {
+    label: 'Office clocks', icon: 'clocks', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        hour12: 0, opens: '9', closes: '18', openLabel: 'Office open', closedLabel: 'After hours',
+        items: [
+          { city: 'London', tz: 'Europe/London', address: '', phone: '', href: '', linkLabel: '' },
+          { city: 'New York', tz: 'America/New_York', address: '', phone: '', href: '', linkLabel: '' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--ck-accent': cvar('ink'), '--ck-surface': 'transparent',
+          '--ck-ink': cvar('ink'), '--ck-muted': cvar('muted'), '--ck-line': cvar('line'),
+          '--ck-radius': '0px', '--ck-gap': '0px', '--ck-time-size': '40px'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'toggle', k: 'hour12', label: '12-hour clock' },
+        { t: 'text', k: 'opens', label: 'Opens (hour, 0–24)', ph: '9' },
+        { t: 'text', k: 'closes', label: 'Closes (hour, 0–24)', ph: '18' },
+        { t: 'text', k: 'openLabel', label: 'Open label', ph: 'Office open' },
+        { t: 'text', k: 'closedLabel', label: 'Closed label', ph: 'After hours' },
+        {
+          t: 'qa', k: 'items', label: 'Offices', addLabel: 'Add office',
+          rowFields: [
+            { k: 'city', label: 'City', ph: 'London', def: 'New office' },
+            { k: 'tz', label: 'Time zone (IANA)', ph: 'Europe/London', def: 'UTC' },
+            { k: 'phone', label: 'Phone', ph: '+44 20 0000 0000', def: '' },
+            { k: 'href', label: 'Map or page link', ph: 'https://maps.example', def: '' },
+            { k: 'linkLabel', label: 'Link label', ph: 'Open in Maps', def: '' },
+            { k: 'src', label: 'Office image', ph: 'asset:office', def: '', img: 1 },
+            { k: 'alt', label: 'Alt text', ph: 'Office exterior or room', def: '' },
+            { k: 'address', label: 'Address', ph: 'Street, city, postcode', def: '', area: 1 }
+          ]
+        }
+      ],
+      style: [
+        { t: 'color', c: '--ck-accent', label: 'Open accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--ck-surface', label: 'Card fill', r: 1, layout: 'inline' },
+        { t: 'color', c: '--ck-ink', label: 'Text colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--ck-muted', label: 'Muted colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--ck-line', label: 'Rule colour', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--ck-time-size', label: 'Time size', layout: 'inline', r: 1, units: U.space },
+        { t: 'unit', c: '--ck-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'unit', c: '--ck-gap', label: 'Card gap', layout: 'inline', r: 1, units: U.space }
+      ]
+    }
+  },
+
+  roster: {
+    label: 'Team spotlight', icon: 'roster', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        portraitRatio: '4 / 5', seatLabel: 'Based in', credLabel: 'Focus',
+        items: [
+          { name: 'First person', role: 'Role', seat: 'City', credential: 'Area of focus', quote: 'Add a short quote or introduction.', href: '', linkLabel: '', src: '', alt: '' },
+          { name: 'Second person', role: 'Role', seat: 'City', credential: 'Area of focus', quote: 'Add a short quote or introduction.', href: '', linkLabel: '', src: '', alt: '' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--rs-accent': cvar('ink'), '--rs-surface': cvar('surface'),
+          '--rs-ink': cvar('ink'), '--rs-muted': cvar('muted'), '--rs-line': cvar('line'),
+          '--rs-radius': '2px'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'select', k: 'portraitRatio', label: 'Portrait ratio', opts: [['4 / 5', '4:5'], ['3 / 4', '3:4'], ['1 / 1', 'Square'], ['3 / 2', '3:2']] },
+        { t: 'text', k: 'seatLabel', label: 'Location label', ph: 'Based in' },
+        { t: 'text', k: 'credLabel', label: 'Focus label', ph: 'Focus' },
+        {
+          t: 'qa', k: 'items', label: 'Members', addLabel: 'Add member',
+          rowFields: [
+            { k: 'name', label: 'Full name', ph: 'Full name', def: 'New person' },
+            { k: 'role', label: 'Role', ph: 'Role', def: '' },
+            { k: 'seat', label: 'Office / city', ph: 'Washington, D.C.', def: '' },
+            { k: 'credential', label: 'Focus', ph: 'Area of focus', def: '' },
+            { k: 'src', label: 'Portrait', ph: 'asset:partner', def: '', img: 1 },
+            { k: 'alt', label: 'Alt text', ph: 'Describe the portrait', def: '' },
+            { k: 'href', label: 'Action link', ph: 'contact.html', def: '' },
+            { k: 'linkLabel', label: 'Link label', ph: 'Get in touch', def: '' },
+            { k: 'quote', label: 'Spotlight quote', ph: 'A short quote or introduction', def: '', area: 1 }
+          ]
+        }
+      ],
+      style: [
+        { t: 'color', c: '--rs-accent', label: 'Active accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--rs-surface', label: 'Stage surface', r: 1, layout: 'inline' },
+        { t: 'color', c: '--rs-ink', label: 'Heading colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--rs-muted', label: 'Muted colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--rs-line', label: 'Border line', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--rs-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  tiers: {
+    label: 'Pricing table', icon: 'tiers', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        defaultCurrency: 'usd', usdLabel: 'USD $', eurLabel: 'EUR €', gbpLabel: 'GBP £',
+        items: [
+          { tierName: 'Starter', badge: '', priceUsd: '$29', priceEur: '€27', priceGbp: '£23', period: '/ month', summary: 'Who this plan is for.', features: 'First feature\nSecond feature', ctaText: 'Get started', href: '', featured: 0 },
+          { tierName: 'Plus', badge: 'Most popular', priceUsd: '$59', priceEur: '€55', priceGbp: '£47', period: '/ month', summary: 'Who this plan is for.', features: 'Everything in Starter\nAnother feature', ctaText: 'Get started', href: '', featured: 1 }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--tr-accent': cvar('brand'), '--tr-on': brandActionForeground(), '--tr-surface': cvar('surface'),
+          '--tr-ink': cvar('ink'), '--tr-muted': cvar('muted'), '--tr-line': cvar('line'),
+          '--tr-feat-bg': cvar('ink'), '--tr-feat-ink': '#ffffff', '--tr-radius': '2px'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'select', k: 'defaultCurrency', label: 'Default currency', opts: [['usd', 'USD'], ['eur', 'EUR'], ['gbp', 'GBP']] },
+        { t: 'text', k: 'usdLabel', label: 'USD button', ph: 'USD $' },
+        { t: 'text', k: 'eurLabel', label: 'EUR button', ph: 'EUR €' },
+        { t: 'text', k: 'gbpLabel', label: 'GBP button', ph: 'GBP £' },
+        {
+          t: 'qa', k: 'items', label: 'Tiers', addLabel: 'Add tier',
+          rowFields: [
+            { k: 'tierName', label: 'Tier name', ph: 'Advisory Retainer', def: 'New tier' },
+            { k: 'badge', label: 'Badge (optional)', ph: 'Most popular', def: '' },
+            { k: 'featured', label: 'Highlight this tier', toggle: 1 },
+            { k: 'priceUsd', label: 'USD price', ph: '$6,400', def: '$5,000' },
+            { k: 'priceEur', label: 'EUR price', ph: '€5,800', def: '€4,600' },
+            { k: 'priceGbp', label: 'GBP price', ph: '£4,950', def: '£3,900' },
+            { k: 'period', label: 'Billing period', ph: '/ month', def: '/ month' },
+            { k: 'ctaText', label: 'Button label', ph: 'Select tier', def: 'Get started' },
+            { k: 'href', label: 'Button link', ph: 'contact.html', def: '' },
+            { k: 'summary', label: 'Summary', ph: 'One-sentence tier scope', def: '', area: 1 },
+            { k: 'features', label: 'Features (one per line)', ph: 'Feature one\nFeature two', def: '', area: 1 }
+          ]
+        }
+      ],
+      style: [
+        { t: 'color', c: '--tr-accent', label: 'Accent colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tr-on', label: 'Text on accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tr-surface', label: 'Card surface', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tr-ink', label: 'Text colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tr-muted', label: 'Muted colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tr-line', label: 'Border line', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tr-feat-bg', label: 'Featured fill', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tr-feat-ink', label: 'Featured text', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--tr-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  qapills: {
+    label: 'Question pills', icon: 'qapills', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        pillAlign: 'center',
+        items: [
+          { q: 'First question?', a: 'Write a direct answer here.', note: '', href: '', linkLabel: '' },
+          { q: 'Second question?', a: 'Visitors pick a question to see its answer.', note: '', href: '', linkLabel: '' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--qp-accent': cvar('ink'), '--qp-on': cvar('bg'), '--qp-surface': cvar('surface'),
+          '--qp-ink': cvar('ink'), '--qp-muted': cvar('muted'), '--qp-line': cvar('line'),
+          '--qp-radius': '2px', '--qp-pill-radius': '999px'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'pick', k: 'pillAlign', label: 'Alignment', opts: [['start', 'Left'], ['center', 'Center']], text: 1 },
+        {
+          t: 'qa', k: 'items', label: 'Questions', addLabel: 'Add question',
+          rowFields: [
+            { k: 'q', label: 'Question pill', ph: 'Short question', def: 'New question?' },
+            { k: 'note', label: 'Note', ph: 'Optional note', def: '' },
+            { k: 'href', label: 'Action link', ph: 'contact.html', def: '' },
+            { k: 'linkLabel', label: 'Link label', ph: 'Learn more', def: '' },
+            { k: 'a', label: 'Full answer', ph: 'Direct answer shown in panel', def: '', area: 1 }
+          ]
+        }
+      ],
+      style: [
+        { t: 'color', c: '--qp-accent', label: 'Active pill accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--qp-on', label: 'Text on accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--qp-surface', label: 'Panel surface', r: 1, layout: 'inline' },
+        { t: 'color', c: '--qp-ink', label: 'Question colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--qp-muted', label: 'Answer colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--qp-line', label: 'Border line', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--qp-radius', label: 'Panel radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'unit', c: '--qp-pill-radius', label: 'Pill radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  dockbar: {
+    label: 'Docked bar', icon: 'dockbar', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        mode: 'external', action: '', method: 'post', submit: 'Send', aria: 'Quick form', success: '',
+        fields: [
+          { type: 'text', label: 'Name', name: 'name', required: 1, ph: 'Your name' },
+          { type: 'email', label: 'Email', name: 'email', required: 1, ph: 'you@example.com' },
+          { type: 'select', label: 'Topic', name: 'topic', required: 0, opts: 'General, Booking, Support' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--db-accent': cvar('brand'), '--db-on': brandActionForeground(), '--db-surface': cvar('surface'),
+          '--db-ink': cvar('ink'), '--db-muted': cvar('muted'), '--db-line': cvar('line'),
+          '--db-radius': '2px'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'fields', k: 'fields', label: 'Fields' },
+        { t: 'text', k: 'submit', label: 'Button label', ph: 'Send' },
+        { t: 'area', k: 'success', label: 'Confirmation message', ph: 'Thank you. Your submission has been received.' },
+        { t: 'select', k: 'mode', label: 'Handling', opts: [['external', 'External HTTPS endpoint'], ['wordpress', 'WordPress managed']] },
+        { t: 'text', k: 'action', label: 'Where submissions go', ph: 'Paste an HTTPS destination', note: 'Paste your service’s complete HTTPS URL. On Cloud, a blank POST form saves to Submissions.', when: n => cloudFormsEnabled() || (n.props as PropBag).mode !== 'wordpress' },
+        { t: 'select', k: 'method', label: 'Method', layout: 'inline', opts: [['post', 'POST'], ['get', 'GET']], when: n => cloudFormsEnabled() || (n.props as PropBag).mode !== 'wordpress' },
+        { t: 'text', k: 'aria', label: 'Accessible name', ph: 'Quick form' }
+      ],
+      style: [
+        { t: 'color', c: '--db-accent', label: 'Button & focus accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--db-on', label: 'Text on accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--db-surface', label: 'Bar surface', r: 1, layout: 'inline' },
+        { t: 'color', c: '--db-ink', label: 'Text colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--db-muted', label: 'Placeholder colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--db-line', label: 'Divider line', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--db-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  arches: {
+    label: 'Fanned arches', icon: 'arches', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        archSpread: 'fan',
+        items: [
+          { src: '', alt: '', caption: '' },
+          { src: '', alt: '', caption: '' },
+          { src: '', alt: '', caption: '' },
+          { src: '', alt: '', caption: '' },
+          { src: '', alt: '', caption: '' }
+        ]
+      },
+      css: {
+        d: { width: '100%', '--ar-frame': cvar('surface'), '--ar-bg': cvar('line') },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        {
+          t: 'qa', k: 'items', label: 'Arch frames (up to 5)', addLabel: 'Add arch', max: 5,
+          rowFields: [
+            { k: 'src', label: 'Image', ph: 'asset:arch-1', def: '', img: 1 },
+            { k: 'alt', label: 'Alt text', ph: 'Describe image', def: 'Arch frame' }
+          ]
+        }
+      ],
+      style: [
+        { t: 'color', c: '--ar-frame', label: 'Frame border', r: 1, layout: 'inline' },
+        { t: 'color', c: '--ar-bg', label: 'Placeholder fill', r: 1, layout: 'inline' }
+      ]
+    }
+  },
+
+  reel: {
+    label: 'Reel slider', icon: 'reel', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        ratio: '9 / 16',
+        arrows: 1,
+        dots: 1,
+        reels: [
+          { title: 'Morning check-in', src: '', poster: '', alt: 'Reel 1' },
+          { title: 'Studio walk', src: '', poster: '', alt: 'Reel 2' },
+          { title: 'Plaza session', src: '', poster: '', alt: 'Reel 3' },
+          { title: 'Big canvas', src: '', poster: '', alt: 'Reel 4' },
+          { title: 'On the wheel', src: '', poster: '', alt: 'Reel 5' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--rl-height': '480px', '--rl-card-w': '220px',
+          '--rl-radius': '16px', '--rl-stage-radius': '20px',
+          '--rl-bg': '#F3F3F3', '--rl-accent': '#E04F3E', '--rl-ink': '#FFFFFF'
+        },
+        t: {}, m: { '--rl-height': '400px', '--rl-card-w': '180px' }
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'select', k: 'ratio', label: 'Reel ratio', opts: [['9 / 16', '9:16 reel'], ['3 / 4', '3:4 portrait'], ['4 / 5', '4:5 vertical'], ['1 / 1', 'Square']] },
+        { t: 'toggle', k: 'arrows', label: 'Arrow buttons' },
+        { t: 'toggle', k: 'dots', label: 'Pagination dots' },
+        {
+          t: 'qa', k: 'reels', label: 'Reels', addLabel: 'Add reel',
+          rowFields: [
+            { k: 'title', label: 'Caption', ph: 'Short reel label', def: 'New reel' },
+            { k: 'src', label: 'Photo or video', ph: 'asset:photo or https://...mp4', def: '', img: 1 },
+            { k: 'poster', label: 'Video poster', ph: 'Optional poster image', def: '', img: 1 },
+            { k: 'alt', label: 'Alt text', ph: 'Describe the reel', def: '' }
+          ]
+        }
+      ],
+      style: [
+        { t: 'unit', c: '--rl-height', label: 'Stage height', layout: 'inline', r: 1, units: U.size },
+        { t: 'unit', c: '--rl-card-w', label: 'Reel width', layout: 'inline', r: 1, units: U.size },
+        { t: 'unit', c: '--rl-radius', label: 'Card radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'unit', c: '--rl-stage-radius', label: 'Stage radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'color', c: '--rl-bg', label: 'Stage surface', r: 1, layout: 'inline' },
+        { t: 'color', c: '--rl-accent', label: 'Accent colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--rl-ink', label: 'Caption colour', r: 1, layout: 'inline' }
+      ]
+    }
+  },
+
+  grow: {
+    label: 'Grow carousel', icon: 'grow', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        ratio: '3 / 4',
+        speed: '36',
+        cards: [
+          { title: 'Copper Light', subtitle: 'Portrait series', src: '', alt: 'Card 1' },
+          { title: 'Ribbon Fire', subtitle: 'Motion study', src: '', alt: 'Card 2' },
+          { title: 'Balance', subtitle: 'CGI loop', src: '', alt: 'Card 3' },
+          { title: 'Velvet Dusk', subtitle: 'Editorial', src: '', alt: 'Card 4' },
+          { title: 'Glass Bloom', subtitle: 'Still life', src: '', alt: 'Card 5' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--gc-height': '480px', '--gc-card-w': '200px',
+          '--gc-gap': '12px', '--gc-radius': '6px', '--gc-stage-radius': '22px',
+          '--gc-bg': '#E4E4E4', '--gc-ink': '#FFFFFF'
+        },
+        t: {}, m: { '--gc-height': '380px', '--gc-card-w': '160px' }
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'select', k: 'ratio', label: 'Card ratio', opts: [['3 / 4', '3:4 portrait'], ['4 / 5', '4:5 vertical'], ['9 / 16', '9:16 reel'], ['1 / 1', 'Square']] },
+        { t: 'text', k: 'speed', label: 'Scroll speed (px/s)', ph: '36' },
+        {
+          t: 'qa', k: 'cards', label: 'Cards', addLabel: 'Add card',
+          rowFields: [
+            { k: 'title', label: 'Title', ph: 'Card title', def: 'New card' },
+            { k: 'subtitle', label: 'Subtitle', ph: 'Short subtitle', def: '' },
+            { k: 'src', label: 'Photo', ph: 'asset:photo', def: '', img: 1 },
+            { k: 'alt', label: 'Alt text', ph: 'Describe the image', def: '' }
+          ]
+        }
+      ],
+      style: [
+        { t: 'unit', c: '--gc-height', label: 'Stage height', layout: 'inline', r: 1, units: U.size },
+        { t: 'unit', c: '--gc-card-w', label: 'Card width', layout: 'inline', r: 1, units: U.size },
+        { t: 'unit', c: '--gc-gap', label: 'Card gap', layout: 'inline', r: 1, units: U.space },
+        { t: 'unit', c: '--gc-radius', label: 'Card radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'unit', c: '--gc-stage-radius', label: 'Stage radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'color', c: '--gc-bg', label: 'Resting backdrop', r: 1, layout: 'inline' },
+        { t: 'color', c: '--gc-ink', label: 'Caption colour', r: 1, layout: 'inline' }
+      ]
+    }
+  },
+
+  deck: {
+    label: 'Card deck', icon: 'deck', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        ratio: '4 / 5',
+        arrows: 1,
+        deckCards: [
+          { tag: '01 · Architecture', title: 'Basalt & Cedar', src: '', alt: 'Card 1' },
+          { tag: '02 · Daylight', title: 'Clerestory Light', src: '', alt: 'Card 2' },
+          { tag: '03 · Material', title: 'Raw Flax Linen', src: '', alt: 'Card 3' },
+          { tag: '04 · Ritual', title: 'Thermal Plunge', src: '', alt: 'Card 4' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--dk-card-w': '320px', '--dk-radius': '18px',
+          '--dk-bg': '#181A20', '--dk-ink': '#FFFFFF', '--dk-accent': cvar('brand'),
+          '--dk-btn-bg': cvar('surface'), '--dk-btn-ink': cvar('ink'), '--dk-line': cvar('line')
+        },
+        t: {}, m: { '--dk-card-w': '280px' }
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'select', k: 'ratio', label: 'Card ratio', opts: [['4 / 5', '4:5 portrait'], ['3 / 4', '3:4 portrait'], ['1 / 1', 'Square'], ['4 / 3', '4:3 landscape']] },
+        { t: 'toggle', k: 'arrows', label: 'Show controls' },
+        {
+          t: 'qa', k: 'deckCards', label: 'Deck cards', addLabel: 'Add card',
+          rowFields: [
+            { k: 'tag', label: 'Eyebrow tag', ph: '01 · Chapter', def: '' },
+            { k: 'title', label: 'Title', ph: 'Card headline', def: 'New card' },
+            { k: 'src', label: 'Photo', ph: 'asset:photo', def: '', img: 1 },
+            { k: 'alt', label: 'Alt text', ph: 'Describe the photo', def: '' }
+          ]
+        }
+      ],
+      style: [
+        { t: 'unit', c: '--dk-card-w', label: 'Card width', layout: 'inline', r: 1, units: U.size },
+        { t: 'unit', c: '--dk-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'color', c: '--dk-bg', label: 'Card backdrop', r: 1, layout: 'inline' },
+        { t: 'color', c: '--dk-ink', label: 'Caption colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--dk-accent', label: 'Tag accent', r: 1, layout: 'inline' }
+      ]
+    }
+  },
+
+  metrics: {
+    label: 'Odometer metrics', icon: 'metrics', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        stats: [
+          { prefix: '', value: '99.8', suffix: '%', label: 'Uptime SLA', detail: 'Verified across edge regions.' },
+          { prefix: '$', value: '4.2', suffix: 'M', label: 'Annual savings', detail: 'Measured across client teams.' },
+          { prefix: '', value: '140', suffix: '+', label: 'Studios shipped', detail: 'Static HTML with zero lock-in.' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--mt-cols': '3', '--mt-gap': '18px', '--mt-radius': '14px',
+          '--mt-bg': cvar('surface'), '--mt-line': cvar('line'),
+          '--mt-accent': cvar('ink'), '--mt-ink': cvar('ink'), '--mt-muted': cvar('muted')
+        },
+        t: { '--mt-cols': '2' }, m: { '--mt-cols': '1' }
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'unit', c: '--mt-cols', label: 'Columns', r: 1, min: 1, max: 6, integer: 1, units: [''] },
+        {
+          t: 'qa', k: 'stats', label: 'Metrics', addLabel: 'Add metric',
+          rowFields: [
+            { k: 'prefix', label: 'Prefix', ph: '$ or ~', def: '' },
+            { k: 'value', label: 'Number', ph: '120', def: '100' },
+            { k: 'suffix', label: 'Suffix', ph: '+, %, k, M', def: '' },
+            { k: 'label', label: 'Label', ph: 'Metric title', def: 'New metric' },
+            { k: 'detail', label: 'Caption', ph: 'Optional footnote', def: '' }
+          ]
+        }
+      ],
+      style: [
+        { t: 'unit', c: '--mt-gap', label: 'Card gap', layout: 'inline', r: 1, units: U.space },
+        { t: 'unit', c: '--mt-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'color', c: '--mt-bg', label: 'Card fill', r: 1, layout: 'inline' },
+        { t: 'color', c: '--mt-line', label: 'Border line', r: 1, layout: 'inline' },
+        { t: 'color', c: '--mt-accent', label: 'Number colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--mt-ink', label: 'Label colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--mt-muted', label: 'Caption colour', r: 1, layout: 'inline' }
+      ]
+    }
+  },
+
+  spotlight: {
+    label: 'Spotlight cards', icon: 'spotlight', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        tiles: [
+          { tag: 'Zero runtime bloat', title: 'Static HTML export', detail: 'Every page compiles to clean, self-contained HTML and CSS with no framework runtime.', href: '', linkLabel: '' },
+          { tag: 'Design tokens', title: 'Shared styles & variants', detail: 'Update a single token or component definition and every instance stays in sync.', href: '', linkLabel: '' },
+          { tag: 'Edge ready', title: 'Instant global publish', detail: 'Deploy immutable signed releases directly to Cloud or WordPress in one click.', href: '', linkLabel: '' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--sp-cols': '3', '--sp-gap': '18px', '--sp-radius': '18px',
+          '--sp-bg': '#111318', '--sp-line': 'rgba(255,255,255,.1)',
+          '--sp-ink': '#F4F5F7', '--sp-muted': '#9AA3B2',
+          '--sp-accent': '#38BDF8', '--sp-glow': 'rgba(56,189,248,.92)', '--sp-sheen': 'rgba(56,189,248,.18)'
+        },
+        t: { '--sp-cols': '3' }, m: { '--sp-cols': '1' }
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'unit', c: '--sp-cols', label: 'Columns', r: 1, min: 1, max: 4, integer: 1, units: [''] },
+        {
+          t: 'qa', k: 'tiles', label: 'Cards', addLabel: 'Add card',
+          rowFields: [
+            { k: 'tag', label: 'Eyebrow tag', ph: 'Feature category', def: '' },
+            { k: 'title', label: 'Title', ph: 'Card headline', def: 'New feature' },
+            { k: 'detail', label: 'Description', ph: 'Short explanation', def: '', area: 1 },
+            { k: 'href', label: 'Link URL (optional)', ph: 'https://...', def: '' },
+            { k: 'linkLabel', label: 'Link label', ph: 'Learn more', def: '' }
+          ]
+        }
+      ],
+      style: [
+        { t: 'unit', c: '--sp-gap', label: 'Card gap', layout: 'inline', r: 1, units: U.space },
+        { t: 'unit', c: '--sp-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'color', c: '--sp-bg', label: 'Card fill', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sp-line', label: 'Border line', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sp-ink', label: 'Title colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sp-muted', label: 'Body colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sp-accent', label: 'Accent & glow', r: 1, layout: 'inline' }
+      ]
+    }
+  },
+
+  terminal: {
+    label: 'Command terminal', icon: 'terminal', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        title: 'pagecraft-cli — zsh',
+        commands: [
+          {
+            label: 'Install',
+            cmd: 'npx create-pagecraft@latest studio-site',
+            output: '✓ Created studio-site in 1.2s\n✓ Installed static compiler & tokens\n→ Ready: cd studio-site && npm run dev',
+            note: 'Zero framework runtime — outputs clean HTML & CSS.'
+          },
+          {
+            label: 'Build',
+            cmd: 'npm run build -- --target=static',
+            output: '✓ Compiled 14 pages & 22 assets\n✓ Tree-shook widget CSS (8.4 KB gzipped)\n✓ Verified 0 broken links',
+            note: 'Every page ships only the CSS and scripts it actually uses.'
+          },
+          {
+            label: 'Deploy',
+            cmd: 'npx pagecraft deploy --prod',
+            output: '✓ Signed immutable release v2.4.1\n✓ Propagated to 38 edge regions in 410ms\n✓ Live at https://studio.itspagecraft.com',
+            note: 'Instant rollback to any previous signed release.'
+          }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--tm-radius': '16px', '--tm-bg': '#0D1016',
+          '--tm-line': 'rgba(255,255,255,.11)', '--tm-ink': '#E6EBF2',
+          '--tm-muted': '#8B95A5', '--tm-accent': '#34D399'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'text', k: 'title', label: 'Window title', ph: 'terminal — zsh' },
+        {
+          t: 'qa', k: 'commands', label: 'Commands', addLabel: 'Add command',
+          rowFields: [
+            { k: 'label', label: 'Tab label', ph: 'Install', def: 'Step' },
+            { k: 'cmd', label: 'Command', ph: 'npm install ...', def: 'npm run dev' },
+            { k: 'output', label: 'Output lines', ph: 'One line per output row', def: '✓ Done', area: 1 },
+            { k: 'note', label: 'Footer note', ph: 'Optional hint below terminal', def: '' }
+          ]
+        }
+      ],
+      style: [
+        { t: 'unit', c: '--tm-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'color', c: '--tm-bg', label: 'Surface', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tm-line', label: 'Border line', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tm-ink', label: 'Text colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tm-muted', label: 'Output colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tm-accent', label: 'Prompt & success', r: 1, layout: 'inline' }
+      ]
+    }
+  },
+
+  tilt: {
+    label: '3D tilt cards', icon: 'tilt', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        ratio: '4 / 5',
+        tiltCards: [
+          { tag: '01 · Craft', title: 'Cedar Courtyard', detail: 'Hand-milled timber eaves framing the morning light.', src: PH, alt: 'Cedar Courtyard' },
+          { tag: '02 · Material', title: 'Basalt Basin', detail: 'Thermal stone carved in a single continuous pour.', src: PH, alt: 'Basalt Basin' },
+          { tag: '03 · Atmosphere', title: 'Linen Pavilion', detail: 'Acoustic plaster walls with quiet garden sightlines.', src: PH, alt: 'Linen Pavilion' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--tl-cols': '3', '--tl-gap': '20px', '--tl-radius': '18px',
+          '--tl-bg': '#12151C', '--tl-line': 'rgba(255,255,255,.12)'
+        },
+        t: { '--tl-cols': '3' }, m: { '--tl-cols': '1' }
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'unit', c: '--tl-cols', label: 'Columns', r: 1, min: 1, max: 4, integer: 1, units: [''] },
+        { t: 'select', k: 'ratio', label: 'Card aspect', opts: [['3 / 4', 'Portrait 3:4'], ['4 / 5', 'Portrait 4:5'], ['1 / 1', 'Square 1:1'], ['4 / 3', 'Landscape 4:3']] },
+        {
+          t: 'qa', k: 'tiltCards', label: 'Cards', addLabel: 'Add card',
+          rowFields: [
+            { k: 'src', label: 'Image', img: 1, def: '' },
+            { k: 'tag', label: 'Badge tag', ph: '01 · Craft', def: '' },
+            { k: 'title', label: 'Title', ph: 'Card title', def: 'New card' },
+            { k: 'detail', label: 'Caption', ph: 'Short caption', def: '', area: 1 },
+            { k: 'alt', label: 'Alt text', ph: 'Describe image', def: '' }
+          ]
+        }
+      ],
+      style: [
+        { t: 'unit', c: '--tl-gap', label: 'Card gap', layout: 'inline', r: 1, units: U.space },
+        { t: 'unit', c: '--tl-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'color', c: '--tl-bg', label: 'Card backdrop', r: 1, layout: 'inline' },
+        { t: 'color', c: '--tl-line', label: 'Border line', r: 1, layout: 'inline' }
+      ]
+    }
+  },
+
+  flip: {
+    label: '3D flip cards', icon: 'flip', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        trigger: 'click',
+        ratio: '4 / 5',
+        flipCards: [
+          {
+            tag: 'Architecture', title: 'Thermal Pavilion', frontNote: 'Tap to inspect specs',
+            backTitle: 'Materials & footprint', detail: '420 m² of local basalt, untreated hinoki cedar, and radiant floor heating fed by natural spring water.',
+            href: '#pavilion', linkLabel: 'View floor plan', src: PH, alt: 'Thermal Pavilion'
+          },
+          {
+            tag: 'Hospitality', title: 'Quiet Rest Rooms', frontNote: 'Tap to inspect specs',
+            backTitle: 'Designed for stillness', detail: 'Eight acoustic suites overlooking the cedar grove with woven flax drapery and zero ambient glare.',
+            href: '#suites', linkLabel: 'Explore suites', src: PH, alt: 'Quiet Rest Rooms'
+          },
+          {
+            tag: 'Botanical', title: 'Evening Tisane Bar', frontNote: 'Tap to inspect specs',
+            backTitle: 'Seasonal infusions', detail: 'Wild-harvested mountain herbs steeped to order beside the central river-stone hearth.',
+            href: '#tisane', linkLabel: 'See menu', src: PH, alt: 'Evening Tisane Bar'
+          }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--fl-cols': '3', '--fl-gap': '18px', '--fl-radius': '18px',
+          '--fl-front-bg': '#13161D', '--fl-back-bg': '#FFFFFF',
+          '--fl-ink': '#18181B', '--fl-muted': '#52525B',
+          '--fl-line': 'rgba(0,0,0,.1)', '--fl-accent': '#2563EB'
+        },
+        t: { '--fl-cols': '3' }, m: { '--fl-cols': '1' }
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'unit', c: '--fl-cols', label: 'Columns', r: 1, min: 1, max: 4, integer: 1, units: [''] },
+        { t: 'pick', k: 'trigger', label: 'Flip on', opts: [['click', 'Click / Tap'], ['hover', 'Hover']] },
+        { t: 'select', k: 'ratio', label: 'Card aspect', opts: [['3 / 4', 'Portrait 3:4'], ['4 / 5', 'Portrait 4:5'], ['1 / 1', 'Square 1:1'], ['4 / 3', 'Landscape 4:3']] },
+        {
+          t: 'qa', k: 'flipCards', label: 'Cards', addLabel: 'Add card',
+          rowFields: [
+            { k: 'src', label: 'Front image', img: 1, def: '' },
+            { k: 'tag', label: 'Eyebrow tag', ph: 'Category', def: '' },
+            { k: 'title', label: 'Front title', ph: 'Card headline', def: 'New card' },
+            { k: 'frontNote', label: 'Front hint', ph: 'Tap to flip', def: 'Tap to flip' },
+            { k: 'backTitle', label: 'Back heading', ph: 'Back face headline', def: 'Details' },
+            { k: 'detail', label: 'Back description', ph: 'Full explanation shown after flip', def: '', area: 1 },
+            { k: 'href', label: 'Link URL (optional)', ph: 'https://...', def: '' },
+            { k: 'linkLabel', label: 'Link label', ph: 'Learn more', def: '' },
+            { k: 'alt', label: 'Alt text', ph: 'Describe front image', def: '' }
+          ]
+        }
+      ],
+      style: [
+        { t: 'unit', c: '--fl-gap', label: 'Card gap', layout: 'inline', r: 1, units: U.space },
+        { t: 'unit', c: '--fl-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius },
+        { t: 'color', c: '--fl-front-bg', label: 'Front fill', r: 1, layout: 'inline' },
+        { t: 'color', c: '--fl-back-bg', label: 'Back fill', r: 1, layout: 'inline' },
+        { t: 'color', c: '--fl-ink', label: 'Back title', r: 1, layout: 'inline' },
+        { t: 'color', c: '--fl-muted', label: 'Back body', r: 1, layout: 'inline' },
+        { t: 'color', c: '--fl-accent', label: 'Accent', r: 1, layout: 'inline' }
+      ]
+    }
+  },
+
+  chapters: {
+    label: 'Chapter frame', icon: 'chapters', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        frameRatio: '16 / 9', autoSeconds: '6',
+        chapters: [
+          { chapterTitle: 'First chapter', chapterSub: '', overlayText: 'One sentence over the image.', src: '', alt: '' },
+          { chapterTitle: 'Second chapter', chapterSub: '', overlayText: 'One sentence over the image.', src: '', alt: '' },
+          { chapterTitle: 'Third chapter', chapterSub: '', overlayText: 'One sentence over the image.', src: '', alt: '' }
+        ]
+      },
+      css: {
+        d: {
+          width: '100%', '--ch-accent': cvar('brand'), '--ch-ink': cvar('ink'),
+          '--ch-muted': cvar('muted'), '--ch-line': cvar('line'), '--ch-radius': '14px'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        { t: 'select', k: 'frameRatio', label: 'Frame ratio', opts: [['16 / 9', '16:9'], ['21 / 9', '21:9'], ['3 / 2', '3:2']] },
+        { t: 'text', k: 'autoSeconds', label: 'Auto-advance (seconds, 0=off)', ph: '6' },
+        {
+          t: 'qa', k: 'chapters', label: 'Chapters', addLabel: 'Add chapter',
+          rowFields: [
+            { k: 'chapterTitle', label: 'Chapter title', ph: 'Chapter title', def: 'New chapter' },
+            { k: 'chapterSub', label: 'Subtitle', ph: 'Optional subtitle', def: '' },
+            { k: 'src', label: 'Frame image', ph: 'asset:chapter', def: '', img: 1 },
+            { k: 'alt', label: 'Alt text', ph: 'Describe chapter scene', def: '' },
+            { k: 'overlayText', label: 'Frame caption', ph: 'One sentence overlaid on the frame', def: '', area: 1 }
+          ]
+        }
+      ],
+      style: [
+        { t: 'color', c: '--ch-accent', label: 'Progress accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--ch-ink', label: 'Title colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--ch-muted', label: 'Subtitle colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--ch-line', label: 'Track & border', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--ch-radius', label: 'Frame radius', layout: 'inline', r: 1, units: U.radius }
+      ]
+    }
+  },
+
+  slotpicker: {
+    label: 'Booking request', icon: 'slotpicker', level: 4,
+    caps: ['spacing', 'decoration', 'effects', 'animation'],
+    make: () => ({
+      props: {
+        mode: 'external', action: '', method: 'post', submit: 'Request booking', aria: 'Booking request',
+        success: '', note: 'We will confirm your booking by email.',
+        currencySymbol: '$', showPrices: 1, showTotal: 1, showGuests: 1, maxGuests: '4', showTimes: 1,
+        passHeading: 'Choose a service', guestHeading: 'Guests', slotHeading: 'Preferred time', contactHeading: 'Your details',
+        serviceLabel: 'Service', guestLabel: 'Guests', timeLabel: 'Time',
+        summaryTitle: 'Your request', totalLabel: 'Estimated total', perGuestLabel: '/ guest', fixedLabel: 'total',
+        passes: [
+          { passName: 'First service', passMeta: '', unitPrice: '50', fixedTotal: 0 },
+          { passName: 'Second service', passMeta: '', unitPrice: '80', fixedTotal: 0 }
+        ],
+        slots: [{ time: '09:00' }, { time: '12:00' }, { time: '15:00' }],
+        fields: bookingContactFields()
+      },
+      css: {
+        d: {
+          width: '100%', '--sp-accent': cvar('ink'), '--sp-on': cvar('bg'), '--sp-surface': cvar('surface'),
+          '--sp-ink': cvar('ink'), '--sp-muted': cvar('muted'), '--sp-line': cvar('line'),
+          '--sp-radius': '10px'
+        },
+        t: {}, m: {}
+      }
+    }),
+    controls: {
+      content: [
+        {
+          t: 'qa', k: 'passes', label: 'Services', addLabel: 'Add service',
+          rowFields: [
+            { k: 'passName', label: 'Name', ph: 'Service name', def: 'New service' },
+            { k: 'passMeta', label: 'Note', ph: 'What is included', def: '' },
+            { k: 'unitPrice', label: 'Price', ph: '50', def: '50' },
+            { k: 'fixedTotal', label: 'One price for the whole party', toggle: 1 }
+          ]
+        },
+        { t: 'text', k: 'currencySymbol', label: 'Currency symbol', ph: '$' },
+        { t: 'toggle', k: 'showPrices', label: 'Show prices' },
+        { t: 'toggle', k: 'showTotal', label: 'Show and save an estimated total' },
+        { t: 'toggle', k: 'showGuests', label: 'Ask for guests' },
+        { t: 'unit', k: 'maxGuests', label: 'Most guests', integer: 1, min: 1, max: 50, units: [''], when: n => Number((n.props as PropBag).showGuests) !== 0 },
+        { t: 'toggle', k: 'showTimes', label: 'Ask for a time' },
+        {
+          t: 'qa', k: 'slots', label: 'Available times', addLabel: 'Add time', when: n => Number((n.props as PropBag).showTimes) !== 0,
+          rowFields: [{ k: 'time', label: 'Time', ph: '09:00', def: '10:00' }]
+        },
+        { t: 'fields', k: 'fields', label: 'Contact fields' },
+        { t: 'text', k: 'submit', label: 'Button label', ph: 'Request booking' },
+        { t: 'area', k: 'note', label: 'Note under the button', ph: 'We will confirm your booking by email.' },
+        { t: 'area', k: 'success', label: 'Confirmation message', ph: 'Thank you. Your submission has been received.' },
+        { t: 'select', k: 'mode', label: 'Handling', opts: [['external', 'External HTTPS endpoint'], ['wordpress', 'WordPress managed']] },
+        { t: 'text', k: 'action', label: 'Where submissions go', ph: 'Paste an HTTPS destination', note: 'Paste your service’s complete HTTPS URL. On Cloud, a blank POST form saves to Submissions.', when: n => cloudFormsEnabled() || (n.props as PropBag).mode !== 'wordpress' },
+        { t: 'select', k: 'method', label: 'Method', layout: 'inline', opts: [['post', 'POST'], ['get', 'GET']], when: n => cloudFormsEnabled() || (n.props as PropBag).mode !== 'wordpress' },
+        { t: 'text', k: 'passHeading', label: 'Services heading', ph: 'Choose a service' },
+        { t: 'text', k: 'guestHeading', label: 'Guests heading', ph: 'Guests' },
+        { t: 'text', k: 'slotHeading', label: 'Times heading', ph: 'Preferred time' },
+        { t: 'text', k: 'contactHeading', label: 'Contact heading', ph: 'Your details' },
+        { t: 'text', k: 'summaryTitle', label: 'Summary heading', ph: 'Your request' },
+        { t: 'text', k: 'serviceLabel', label: 'Service label', ph: 'Service' },
+        { t: 'text', k: 'guestLabel', label: 'Guests label', ph: 'Guests' },
+        { t: 'text', k: 'timeLabel', label: 'Time label', ph: 'Time' },
+        { t: 'text', k: 'totalLabel', label: 'Total label', ph: 'Estimated total' },
+        { t: 'text', k: 'perGuestLabel', label: 'Price per guest label', ph: '/ guest' },
+        { t: 'text', k: 'fixedLabel', label: 'Single price label', ph: 'total' },
+        { t: 'text', k: 'aria', label: 'Accessible name', ph: 'Booking request' }
+      ],
+      style: [
+        { t: 'color', c: '--sp-accent', label: 'Selected accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sp-on', label: 'Text on accent', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sp-surface', label: 'Card surface', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sp-ink', label: 'Text colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sp-muted', label: 'Muted colour', r: 1, layout: 'inline' },
+        { t: 'color', c: '--sp-line', label: 'Border line', r: 1, layout: 'inline' },
+        { t: 'unit', c: '--sp-radius', label: 'Corner radius', layout: 'inline', r: 1, units: U.radius }
       ]
     }
   }
@@ -1518,6 +2857,67 @@ t.addEventListener('keydown',function(event){if(event.target!==t||event.key!=='H
 event.preventDefault();seek(event.key==='Home'?0:Math.max(0,t.scrollWidth-t.clientWidth));});});
 Array.prototype.forEach.call(document.querySelectorAll('[data-slider]'),function(box){
 var t=box.querySelector('[data-slides]'),p=box.querySelector('[data-slide-p]'),n=box.querySelector('[data-slide-n]'),d=box.querySelector('[data-slide-dots]');
+var prog=box.querySelector('[data-slide-progress]'),fill=box.querySelector('[data-slide-progress-fill]');
+var isProg=box.getAttribute('data-pagination')==='progress';
+if(!t||!p||!n||!d)return;p.removeAttribute('hidden');n.removeAttribute('hidden');
+if(isProg&&prog){prog.removeAttribute('hidden');d.setAttribute('hidden','');}else{d.removeAttribute('hidden');if(prog)prog.setAttribute('hidden','');}
+function go(dir){t.scrollBy({left:dir*t.clientWidth*0.9,behavior:rm.matches?'auto':'smooth'});}
+p.addEventListener('click',function(){go(-1);});n.addEventListener('click',function(){go(1);});
+var slides=[].slice.call(t.children),targets=[],dots=[];
+function positions(){var max=Math.max(0,t.scrollWidth-t.clientWidth),next=[];
+slides.forEach(function(slide){var target=Math.min(max,Math.max(0,slide.offsetLeft-t.offsetLeft));
+if(!next.some(function(value){return Math.abs(value-target)<3;}))next.push(target);});return next;}
+function active(){if(!targets.length)return;var current=0,distance=Infinity;
+targets.forEach(function(target,index){var delta=Math.abs(t.scrollLeft-target);if(delta<distance){distance=delta;current=index;}});
+dots.forEach(function(dot,index){if(index===current)dot.setAttribute('aria-current','true');else dot.removeAttribute('aria-current');});
+if(fill){var max=Math.max(0,t.scrollWidth-t.clientWidth);var pct=max>0?Math.max(8,Math.min(100,((t.scrollLeft/max)*100))):100;fill.style.width=pct.toFixed(1)+'%';}}
+function rebuild(){targets=positions();d.replaceChildren();dots=targets.map(function(target,index){
+var dot=document.createElement('button');function seek(){t.scrollTo({left:target,behavior:rm.matches?'auto':'smooth'});}
+dot.type='button';dot.className='pagecraft-slider-dot';dot.setAttribute('aria-label','Go to carousel position '+(index+1)+' of '+targets.length);
+if(t.id)dot.setAttribute('aria-controls',t.id);dot.addEventListener('click',seek);dot.addEventListener('keydown',function(event){
+if(event.key!=='Enter'&&event.key!==' ')return;event.preventDefault();seek();});d.appendChild(dot);return dot;});active();}
+function update(){var max=t.scrollWidth-t.clientWidth-2;p.disabled=t.scrollLeft<=2;n.disabled=t.scrollLeft>=max;active();}
+var drag=null,suppressClick=false;
+t.addEventListener('pointerdown',function(e){
+if(e.pointerType!=='mouse'||e.button!==0)return;
+if(e.target&&e.target.closest&&e.target.closest('button,a,input,textarea,select'))return;
+drag={startX:e.clientX,startScroll:t.scrollLeft,lastX:e.clientX,lastT:performance.now(),vel:0,moved:false,id:e.pointerId};
+});
+t.addEventListener('pointermove',function(e){
+if(!drag)return;var dx=e.clientX-drag.startX;
+if(!drag.moved&&Math.abs(dx)>4){drag.moved=true;t.setAttribute('data-dragging','1');try{t.setPointerCapture(drag.id);}catch(_){}}
+if(!drag.moved)return;
+var now=performance.now();drag.vel=(e.clientX-drag.lastX)/Math.max(1,now-drag.lastT);
+drag.lastX=e.clientX;drag.lastT=now;
+t.scrollLeft=drag.startScroll-dx;
+});
+function endDrag(){
+if(!drag)return;var d0=drag;drag=null;t.removeAttribute('data-dragging');
+try{t.releasePointerCapture(d0.id);}catch(_){}
+if(!d0.moved)return;
+suppressClick=true;setTimeout(function(){suppressClick=false;},60);
+var max=Math.max(0,t.scrollWidth-t.clientWidth);
+var proj=Math.max(0,Math.min(max,t.scrollLeft-d0.vel*180));
+var best=proj,bestDist=Infinity;
+targets.forEach(function(tg){var dist=Math.abs(tg-proj);if(dist<bestDist){bestDist=dist;best=tg;}});
+t.scrollTo({left:best,behavior:rm.matches?'auto':'smooth'});
+}
+t.addEventListener('pointerup',endDrag);t.addEventListener('pointercancel',endDrag);
+t.addEventListener('click',function(e){if(suppressClick){e.preventDefault();e.stopPropagation();}},true);
+var queued=false;t.addEventListener('scroll',function(){if(queued)return;queued=true;requestAnimationFrame(function(){queued=false;update();});},{passive:true});
+addEventListener('resize',function(){rebuild();update();});addEventListener('load',function(){rebuild();update();},{once:true});rebuild();update();});})();
+<\/script>
+`;
+
+/* The slider runtime as shipped through renderer 3. Frozen: exports below schema 17 use it. */
+const SLIDE_JS_R3 = `<script>
+(function(){var rm=matchMedia('(prefers-reduced-motion: reduce)');
+Array.prototype.forEach.call(document.querySelectorAll('[data-slides]'),function(t){
+function seek(left){t.scrollTo({left:left,behavior:rm.matches?'auto':'smooth'});}
+t.addEventListener('keydown',function(event){if(event.target!==t||event.key!=='Home'&&event.key!=='End')return;
+event.preventDefault();seek(event.key==='Home'?0:Math.max(0,t.scrollWidth-t.clientWidth));});});
+Array.prototype.forEach.call(document.querySelectorAll('[data-slider]'),function(box){
+var t=box.querySelector('[data-slides]'),p=box.querySelector('[data-slide-p]'),n=box.querySelector('[data-slide-n]'),d=box.querySelector('[data-slide-dots]');
 if(!t||!p||!n||!d)return;p.removeAttribute('hidden');n.removeAttribute('hidden');d.removeAttribute('hidden');
 function go(d){t.scrollBy({left:d*t.clientWidth*0.9,behavior:rm.matches?'auto':'smooth'});}
 p.addEventListener('click',function(){go(-1);});n.addEventListener('click',function(){go(1);});
@@ -1630,10 +3030,33 @@ const hasBackdrop = (n: PcNode) => !!(styleSeen(n, 'background-image') || styleS
 
     A declaration rather than a const: `DEF` is built above this line and reads it, and a
     const would still be in its temporal dead zone there. */
+/** I11: align-self only moves an element that sits in its parent's flow. A template's cover
+    image or overlay is placed with position absolute, where Alignment changed nothing on the
+    canvas, so the control is not offered there. A declaration for the same reason as
+    notASlide below: `DEF` reads it before this line runs. */
+function inFlow(n: PcNode): boolean {
+  return !/^(absolute|fixed)$/.test(styleSeen(n, 'position').trim());
+}
+/* I10: Cover and None crop the photo; Contain and Fill show all of it, so there is no focal point. */
+function cropsImage(n: PcNode): boolean {
+  return /^(cover|none)$/.test(styleSeen(n, 'object-fit').trim());
+}
+
 function notASlide(n: PcNode): boolean {
   const pid = parentOf(n.id);
   const h = pid ? locate(pid) : null;
   return !h || h.node.type !== 'slider';
+}
+
+function inFilter(n: PcNode): boolean {
+  let cur = parentOf(n.id);
+  while (cur) {
+    const h = locate(cur);
+    if (!h) break;
+    if (h.node.type === 'filter') return true;
+    cur = h.parent ? h.parent.id : null;
+  }
+  return false;
 }
 
 const COMMON_STYLE: { g: string; cap: Capability; items: Control[] }[] = [
@@ -1657,7 +3080,7 @@ const COMMON_STYLE: { g: string; cap: Capability; items: Control[] }[] = [
          top rule as a separator; exposing only `border-style` made that stored Pagecraft value
          render on the canvas while the inspector appeared to say there was no border. */
       { t: 'border', label: 'Border' },
-      { t: 'unit', c: 'border-radius', label: 'Radius', layout: 'inline', r: 1, units: U.radius },
+      { t: 'unit', c: 'border-radius', label: 'Radius', r: 1, units: U.radius },
       { t: 'opt', c: 'box-shadow', label: 'Shadow', r: 1, opts: SHADOWS, ph: '0 20px 40px -12px rgba(17,19,17,.2)' }
     ]
   },
@@ -1849,6 +3272,32 @@ const nameOf = (n: PcNode) => {
   if (n.type === 'row') return `Row · ${n.children.length} col`;
   if (n.type === 'slider') return `Slider · ${n.children.length} slide${n.children.length === 1 ? '' : 's'}`;
   if (n.type === 'image') return n.props.alt ? 'Image · ' + n.props.alt.slice(0, 18) : 'Image';
+  if (n.type === 'audio') return n.props.title ? 'Audio · ' + String(n.props.title).slice(0, 18) : d.label;
+  if (n.type === 'countdown') return n.props.target ? 'Countdown · ' + String(n.props.target).slice(0, 10) : d.label;
+  if (n.type === 'marquee') return `Marquee · ${n.children.length} item${n.children.length === 1 ? '' : 's'}`;
+  if (n.type === 'filter') return `Tag filter · ${collectFilterTags(n).length} tag${collectFilterTags(n).length === 1 ? '' : 's'}`;
+  if (n.type === 'timeline') return `Timeline · ${((n.props.items as any[]) || []).length} step${((n.props.items as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'progress') return `Progress · ${((n.props.items as any[]) || []).length} bar${((n.props.items as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'hotspot') return `Hotspots · ${((n.props.items as any[]) || []).length} pin${((n.props.items as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'strips') return `Strips · ${((n.props.items as any[]) || []).length} panel${((n.props.items as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'switcher') return `Switcher · ${((n.props.items as any[]) || []).length} stage${((n.props.items as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'exhibit') return `Exhibit · ${((n.props.items as any[]) || []).length} entr${((n.props.items as any[]) || []).length === 1 ? 'y' : 'ies'}`;
+  if (n.type === 'scrolly') return `Steps · ${((n.props.items as any[]) || []).length} step${((n.props.items as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'clocks') return `Clocks · ${((n.props.items as any[]) || []).length} office${((n.props.items as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'roster') return `Roster · ${((n.props.items as any[]) || []).length} member${((n.props.items as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'tiers') return `Tiers · ${((n.props.items as any[]) || []).length} plan${((n.props.items as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'qapills') return `Q&A pills · ${((n.props.items as any[]) || []).length} item${((n.props.items as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'dockbar' || n.type === 'slotpicker') { const count = formFieldsOf(n.type, n.props as PropBag).length; return `${n.type === 'dockbar' ? 'Docked bar' : 'Booking request'} · ${count} field${count === 1 ? '' : 's'}`; }
+  if (n.type === 'arches') return `Arches · ${((n.props.items as any[]) || []).length} frame${((n.props.items as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'reel') return `Reel slider · ${((n.props.reels as any[]) || []).length} reel${((n.props.reels as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'grow') return `Grow carousel · ${((n.props.cards as any[]) || []).length} card${((n.props.cards as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'deck') return `Card deck · ${((n.props.deckCards as any[]) || []).length} card${((n.props.deckCards as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'metrics') return `Odometer metrics · ${((n.props.stats as any[]) || []).length} stat${((n.props.stats as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'spotlight') return `Spotlight cards · ${((n.props.tiles as any[]) || []).length} card${((n.props.tiles as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'terminal') return `Command terminal · ${((n.props.commands as any[]) || []).length} tab${((n.props.commands as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'tilt') return `3D tilt cards · ${((n.props.tiltCards as any[]) || []).length} card${((n.props.tiltCards as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'flip') return `3D flip cards · ${((n.props.flipCards as any[]) || []).length} card${((n.props.flipCards as any[]) || []).length === 1 ? '' : 's'}`;
+  if (n.type === 'chapters') return `Chapters · ${((n.props.chapters as any[]) || []).length} scene${((n.props.chapters as any[]) || []).length === 1 ? '' : 's'}`;
   return d.label;
 };
 
@@ -3119,6 +4568,96 @@ function formFieldName(field: any, index: number) {
   return String(field && field.name || '').trim() || slugify(field && field.label) || 'field-' + (index + 1);
 }
 
+/** Hosting can disambiguate duplicate names. Reserve authored keys before assigning suffixes. */
+export function cloudFieldNames(names: readonly string[]): string[] {
+  const reserved = new Set(names);
+  const counts = new Map<string, number>();
+  for (const name of names) counts.set(name, (counts.get(name) || 0) + 1);
+  const next = new Map<string, number>();
+  return names.map(name => {
+    if (counts.get(name) === 1) return name;
+    let suffix = next.get(name) || 1;
+    while (reserved.has(name + '-' + suffix)) suffix++;
+    next.set(name, suffix + 1);
+    return name + '-' + suffix;
+  });
+}
+
+/* ---- forms in other shapes ------------------------------------------------
+   Docked bar and Booking request are forms: one renderer, one set of field names, one receiver
+   and one review. They differ only in how the fields are laid out. */
+const FORM_TYPES: WidgetType[] = ['form', 'dockbar', 'slotpicker'];
+const isFormType = (type: unknown) => FORM_TYPES.includes(type as WidgetType);
+
+/** Field options are stored comma-separated, so a choice cannot contain one or repeat. */
+const choiceValues = (values: unknown[]) => [...new Set(values
+  .map(value => String(value ?? '').replace(/\s*,\s*/g, ' ').trim()).filter(Boolean))];
+
+/** Bring the first shape of these two blocks, before they were forms, to the current one. */
+function normalizeFormBlock(type: unknown, props: any) {
+  if (type === 'dockbar') {
+    if (!Array.isArray(props.fields) && Array.isArray(props.items)) props.fields = props.items.filter(Boolean).map((item: any) => ({
+      type: item.fieldType === 'select' && String(item.choices || '').trim() ? 'select' : 'text',
+      label: String(item.fieldLabel || 'Field'), name: '', required: 0,
+      ...(item.fieldType === 'select' ? { opts: String(item.choices || '') } : { ph: String(item.ph || '') })
+    }));
+    if (props.submit === undefined && props.submitLabel !== undefined) props.submit = props.submitLabel;
+    if (props.aria === undefined && props.ariaLabel !== undefined) props.aria = props.ariaLabel;
+    ['items', 'submitLabel', 'ariaLabel', 'destHref'].forEach(key => delete props[key]);
+  }
+  if (type === 'slotpicker') {
+    if (!Array.isArray(props.slots) && props.timeSlots !== undefined) props.slots = String(props.timeSlots).split(',')
+      .map(time => ({ time: time.trim() })).filter(slot => slot.time);
+    if (props.submit === undefined && props.confirmLabel !== undefined) props.submit = props.confirmLabel;
+    if (props.note === undefined && props.phoneNote !== undefined) props.note = props.phoneNote;
+    ['timeSlots', 'confirmLabel', 'confirmHref', 'phoneNote'].forEach(key => delete props[key]);
+    if (!Array.isArray(props.fields)) props.fields = bookingContactFields();
+  }
+  return props;
+}
+const bookingContactFields = (): FormField[] => [
+  { type: 'date', label: 'Date', name: 'date', required: 1, ph: '' },
+  { type: 'text', label: 'Name', name: 'name', required: 1, ph: '' },
+  { type: 'email', label: 'Email', name: 'email', required: 1, ph: '' }
+];
+const formBlockProps = (type: unknown, props: PropBag): any => type === 'form' ? props : normalizeFormBlock(type, { ...props });
+
+interface BookingChoice { key: 'service' | 'guests' | 'time'; label: string; heading: string; values: string[] }
+/** The visual choices of a Booking request. Each is also a plain required dropdown in the form. */
+function bookingChoices(source: PropBag): BookingChoice[] {
+  const p = formBlockProps('slotpicker', source);
+  const on = (value: unknown) => value === undefined || Number(value) === 1 || value === true;
+  const choices: BookingChoice[] = [];
+  const services = choiceValues((Array.isArray(p.passes) ? p.passes : []).map((pass: any) => pass?.passName));
+  if (services.length) choices.push({ key: 'service', label: String(p.serviceLabel || 'Service'), heading: String(p.passHeading ?? 'Choose a service'), values: services });
+  const max = Math.max(1, Math.min(50, Math.round(Number(p.maxGuests) || 2)));
+  if (on(p.showGuests)) choices.push({ key: 'guests', label: String(p.guestLabel || 'Guests'), heading: String(p.guestHeading ?? 'Guests'), values: Array.from({ length: max }, (_, k) => String(k + 1)) });
+  const times = choiceValues((Array.isArray(p.slots) ? p.slots : []).map((slot: any) => slot?.time));
+  if (on(p.showTimes) && times.length) choices.push({ key: 'time', label: String(p.timeLabel || 'Time'), heading: String(p.slotHeading ?? 'Preferred time'), values: times });
+  return choices;
+}
+const bookingMoney = (value: number) => Number.isInteger(value) ? String(value) : value.toFixed(2);
+/** What a service and party size come to. The server uses this too, so the figure saved with an
+    entry is never one a visitor's browser sent. Empty when the block shows no total. */
+function bookingTotal(source: PropBag, service: string, guests: string) {
+  const p = formBlockProps('slotpicker', source);
+  if (p.showTotal !== undefined && !Number(p.showTotal)) return '';
+  const pass = (Array.isArray(p.passes) ? p.passes : []).find((item: any) => choiceValues([item?.passName])[0] === service);
+  const price = parseFloat(String(pass?.unitPrice ?? ''));
+  if (!pass || !Number.isFinite(price)) return '';
+  const party = Number(pass.fixedTotal) ? 1 : Math.max(1, parseInt(guests, 10) || 1);
+  return String(p.currencySymbol ?? '€') + bookingMoney(price * party);
+}
+/** Every field a form block submits, in the order it draws them. */
+function formFieldsOf(type: unknown, source: PropBag): FormField[] {
+  const p = formBlockProps(type, source);
+  const own: FormField[] = Array.isArray(p.fields) ? p.fields : [];
+  if (type !== 'slotpicker') return own;
+  return [...bookingChoices(p).map(choice => ({
+    type: 'select', label: choice.label, name: 'booking-' + choice.key, required: 1 as const, opts: choice.values.join(',')
+  })), ...own];
+}
+
 /** A GET submit replaces the action's query. Keep configured pairs as hidden fields unless
     an authored input already submits under that name. */
 function formFixedQuery(handling: FormHandling, fields: readonly FormField[]): [string, string][] {
@@ -3370,7 +4909,7 @@ function classMove(id: string, dir: number) {
     strings rather than NaN, because the inspector shows this straight to the user. */
 function parseU(v: unknown): { n: string; u: string } {
   const s = String(v == null ? '' : v).trim();
-  const m = s.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*(px|rem|em|%|vw|vh|ch|s|ms)?$/i);
+  const m = s.match(/^([+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:e[+-]?\d+)?)\s*(px|rem|em|%|vw|vh|dvh|svh|dvw|svw|ch|s|ms)?$/i);
   return m ? { n: m[1].replace(/^\+/, ''), u: (m[2] || '').toLowerCase() } : { n: '', u: '' };
 }
 
@@ -4072,13 +5611,22 @@ function lint() {
       if (n.type === 'nav') {
         const labels = new Set([slugify(pg.name), slugify(pg.title), slugify(pg.slug)]);
         if (isFront(pg)) labels.add('home');
+        /* "The cabins" on the page named "Find your cabin" (slug `cabins`) names this page; it
+           is the menu's current item, not a broken journey. A label that shares a meaningful
+           word with the page's name, title or slug counts as naming it. Filler words do not,
+           so "Work" pointing at the top of Home is still reported. */
+        const FILLER = new Set(['the', 'our', 'your', 'a', 'an', 'and', 'of', 'to', 'for', 'in', 'on', 'at', 'with', 'page']);
+        const words = (value: unknown) => slugify(String(value || '')).split('-').filter(word => word && !FILLER.has(word));
+        const pageWords = new Set([pg.name, pg.title, pg.slug].flatMap(words));
+        const namesPage = (label: unknown) => labels.has(slugify(String(label || '')))
+          || words(label).some(word => pageWords.has(word));
         ((n.props.items as NavItem[]) || []).forEach(it => {
           const h = String(it && it.href || '').trim();
           const destination = projectLinkTarget(h, here);
           /* A menu label promises a destination. “Work” pointing to the top of Home is a
              working URL and still a broken journey, so the ordinary dead-link check cannot
              catch it. A genuine Home item is intentionally allowed. */
-          if (destination && destination.target === here && !destination.frag && !labels.has(slugify(it && it.label || ''))) {
+          if (destination && destination.target === here && !destination.frag && !namesPage(it && it.label)) {
             add('warn', 'nav-page-top', `“${String(it && it.label || 'A menu item')}” in the ${region} links to the top of “${pg.name}”. Choose a section or a page that matches the label.`, w, n.id);
           }
         });
@@ -4134,6 +5682,12 @@ function lint() {
 
       if (n.type === 'code' && !String(n.props.body || '').trim())
         add('warn', 'code-empty', `A code block in the ${region} is empty, so it exports nothing.`, w, n.id);
+
+      if (n.type === 'countdown') {
+        const target = String(n.props.target || '').trim();
+        if (!target || !Number.isFinite(Date.parse(target)))
+          add('error', 'countdown-invalid-date', `A countdown in the ${region} has an invalid or missing ISO date, so it cannot count down.`, w, n.id);
+      }
 
       if (n.type === 'table') {
         const grid = tableGrid(n.props.body);
@@ -4208,9 +5762,9 @@ function lint() {
         headings.push({ level: +String(n.props.level)[1], node: n, region });
 
       /* forms */
-      if (n.type === 'form') {
-        const fields = Array.isArray(n.props.fields) ? n.props.fields : [];
-        const handling = resolveFormHandling(n.props, n.id);
+      if (isFormType(n.type)) {
+        const fields = formFieldsOf(n.type, n.props as PropBag);
+        const handling = resolveFormHandling(n.props as PropBag, n.id);
         if (handling.reason === 'missing')
           add(handling.method === 'get' ? 'warn' : 'error', 'form-no-action', `A form in the ${region} has nowhere to send submissions, so its fields and button stay disabled when published. Paste a complete https:// destination.`, w, n.id);
         else if (handling.reason === 'unsafe')
@@ -4230,7 +5784,9 @@ function lint() {
           ['--f-text', '--f-bg', 'Text typed into the fields'],
           ['--f-btn-fg', '--f-btn-bg', 'The submit button label']
         ];
-        contrastPairs.forEach(([fgProp, bgProp, what]) => {
+        if (n.type === 'slotpicker' && !fields.some(fl => fl.type === 'email' || fl.type === 'tel'))
+          add('warn', 'booking-no-reply', `A booking request in the ${region} asks for no email or phone, so there is no way to answer it.`, w, n.id);
+        if (n.type === 'form') contrastPairs.forEach(([fgProp, bgProp, what]) => {
           const misses: { bp: Bp; ratio: number }[] = [];
           (['d', 't', 'm'] as Bp[]).forEach(bp => {
             let behind = '';
@@ -4255,7 +5811,7 @@ function lint() {
 
         const names = fields.map(formFieldName);
         names.forEach((nm, fi) => {
-          if (names.indexOf(nm) !== fi)
+          if (handling.kind !== 'cloud' && names.indexOf(nm) !== fi)
             add('warn', 'field-dup-name', `Two fields in a form in the ${region} both submit as “${nm}”, so one value will overwrite the other.`, w, n.id);
         });
       }
@@ -4272,8 +5828,29 @@ function lint() {
         let bg = (n.css.d || {})['background-color'] || '';
         const ts = findStyle(n.props.ts);
         if (!bg && ts) bg = (ts.css.d || {})['background-color'] || '';
-        for (let i = chain.length - 1; i >= 0 && !bg; i--) bg = (chain[i].css.d || {})['background-color'] || '';
-        if (!bg) bg = (findColor('bg') || {}).value || '';
+        /* Text over a photograph is measured against whatever the photo and its shade paint,
+           which no colour in the document describes. Salt House's white headings sit on a
+           photo under a 72% dark shade and were reported at 1.11:1 against the page colour.
+           When the nearest thing behind the text is an image layer — a background image, or
+           an absolutely positioned image, video or filled box beside the text's branch — the
+           ratio is unknown, so the check stays quiet rather than guessing. */
+        const layered = (holder: PcNode, branch: PcNode) => {
+          const d = holder.css.d || {};
+          if (d['background-image'] && d['background-image'] !== 'none') return true;
+          return (holder.children || []).some(layer => {
+            if (layer === branch) return false;
+            const ld = layer.css.d || {};
+            if (!/^(absolute|fixed)$/.test(String(ld.position || ''))) return false;
+            return layer.type === 'image' || layer.type === 'video'
+              || !!ld['background-color'] || !!(ld['background-image'] && ld['background-image'] !== 'none');
+          });
+        };
+        let overImage = false;
+        for (let i = chain.length - 1; i >= 0 && !bg; i--) {
+          if (layered(chain[i], i === chain.length - 1 ? n : chain[i + 1])) { overImage = true; break; }
+          bg = (chain[i].css.d || {})['background-color'] || '';
+        }
+        if (!bg && !overImage) bg = (findColor('bg') || {}).value || '';
         const ratio = fg && bg ? contrast(fg, bg) : null;
         if (ratio) {
           const size = parseFloat(effective(n, 'font-size', chain)) || 16;
@@ -4314,7 +5891,7 @@ function lint() {
        item, and component properties/slots resolve exactly where the instance renders them. */
     type ContextReview = {
       level: 'error' | 'warn'; code: string; msg: string; where: any; nodeId: string;
-      items: Map<string, string>; target: FindingTarget;
+      items: Map<string, string>; target: FindingTarget; component?: { id: string; name: string };
     };
     const contextReviews = new Map<string, ContextReview>();
     const missingFieldSeen = new Set<string>();
@@ -4330,7 +5907,8 @@ function lint() {
           ...(context.repeatPath.length ? { repeatPath: context.repeatPath.map(item => ({ ...item })) } : {}),
           ...(context.pagination ? { pagination: { ...context.pagination } } : {})
         };
-        review = { level, code, msg, where: { ...scope, region, node: kindOf(node) }, nodeId, items: new Map(), target };
+        review = { level, code, msg, where: { ...scope, region, node: kindOf(node) }, nodeId, items: new Map(), target,
+          ...(context.cdef ? { component: { id: context.cdef.id, name: context.cdef.name } } : {}) };
         contextReviews.set(key, review);
       }
       if (context.col && context.item) {
@@ -4485,10 +6063,18 @@ function lint() {
           else if (source.kind === 'invalid') queueContext('error', 'video-invalid-source',
             `A video in the ${region} has an unsupported source. Use YouTube, Vimeo, a video file or a complete http:// or https:// embed URL.`,
             region, n, scoped);
-          else if (!canFacade(p) && ['youtube', 'vimeo'].includes(source.kind) && !p.autoplay)
+          else if (!canFacade(p) && !canVideoLightbox(p) && ['youtube', 'vimeo'].includes(source.kind) && !p.autoplay)
             queueContext('warn', 'eager-video',
               `A video in the ${region} loads its player on page load. Turn on “Load on click” to defer it.`,
               region, n, scoped);
+        }
+
+        if (n.type === 'audio') {
+          const p = boundProps(n, scoped.col, scoped.item, context.inst, context.cdef);
+          const source = audioSrc(p);
+          if (source.kind === 'invalid') queueContext('error', 'audio-invalid-source',
+            `An audio player in the ${region} has an unsupported source. Use an uploaded audio asset or a complete http:// or https:// audio URL.`,
+            region, n, scoped);
         }
 
         /* A Collection List renders its children once for every row. `listItems` is the same
@@ -4540,6 +6126,7 @@ function lint() {
         ? ` Affected item${labels.length === 1 ? '' : 's'}: ${shown}${labels.length > 3 ? ` and ${labels.length - 3} more` : ''}.`
         : '';
       add(review.level, review.code, review.msg + affected, review.where, review.nodeId, review.target);
+      if (review.component) out[out.length - 1].component = review.component;
     }
 
     dupIds.forEach(id => add('error', 'duplicate-id', `The anchor id “${id}” is used more than once on “${pg.name}”.`, scope));
@@ -4566,10 +6153,27 @@ function lint() {
   const rank = { error: 0, warn: 1 };
   return out.sort((a, b) => rank[a.level] - rank[b.level]);
 }
-const lintCounts = (findings: Finding[]) => ({
-  error: findings.filter(f => f.level === 'error').length,
-  warn: findings.filter(f => f.level === 'warn').length
-});
+/* One entry per thing to fix. A component used three times on a page produced three
+   identical rows ("An image in the page, in “Cabin portrait” has no width/height"), and the
+   count said 3 where the author has one change to make. Findings with the same level, code
+   and message on the same page are one group; the list shows each group once and steps
+   through its places, and every count (Checks, Publish) counts groups. */
+function lintGroups(findings: Finding[]): Finding[][] {
+  const groups = new Map<string, Finding[]>();
+  for (const finding of findings) {
+    const key = [finding.level, finding.code, finding.msg, finding.where.slug ?? finding.where.page ?? ''].join('\u0000');
+    const group = groups.get(key);
+    if (group) group.push(finding); else groups.set(key, [finding]);
+  }
+  return [...groups.values()];
+}
+const lintCounts = (findings: Finding[]) => {
+  const groups = lintGroups(findings);
+  return {
+    error: groups.filter(group => group[0].level === 'error').length,
+    warn: groups.filter(group => group[0].level === 'warn').length
+  };
+};
 
 /* ---- the style clipboard ---------------------------------------------
    Deliberately a second clipboard rather than a mode on `clip`: copying a look must
@@ -4662,6 +6266,13 @@ function styleClipClear() {
   styleClipSave();
 }
 styleClipLoad();
+/* The inspector's Paste strip is an offer made right after a copy, not a permanent fixture.
+   Once that look has been pasted, or the strip was closed, it steps aside until the next
+   copy. Paste stays in the context menu and on ⌘⇧V, and Forget it still empties the clip.
+   A copy keeps its own css object, so comparing identity tells one copy from the next. */
+let styleClipQuiet: Css | null = null;
+function styleClipOffered() { return !!styleClip.css && styleClip.css !== styleClipQuiet; }
+function styleClipHide() { styleClipQuiet = styleClip.css; }
 /* A copy in another tab of this editor reaches this one too. */
 try {
   if (typeof window !== 'undefined' && window.addEventListener) {
@@ -4870,11 +6481,15 @@ function applyPastedStyle(id: string, prepared: PreparedStylePaste) {
 }
 function pasteStyles(id: string) {
   const prepared = preparedStylePaste();
-  return prepared ? applyPastedStyle(id, prepared) : false;
+  const done = prepared ? applyPastedStyle(id, prepared) : false;
+  if (done) styleClipHide();
+  return done;
 }
 function pasteStylesMany(ids: string[]) {
   const prepared = preparedStylePaste();
-  return prepared ? ids.filter(id => applyPastedStyle(id, prepared)).length : 0;
+  const count = prepared ? ids.filter(id => applyPastedStyle(id, prepared)).length : 0;
+  if (count) styleClipHide();
+  return count;
 }
 
 /* ---- finding things -------------------------------------------------
@@ -4898,7 +6513,34 @@ const TEXT_SLOTS = {
   accordion: [['items', 'q', 'a']],
   gallery: [['items', 'alt', 'caption']],
   nav: [['items', 'label']],
-  form: [['fields', 'label', 'ph']]
+  form: [['fields', 'label', 'ph']],
+  audio: ['title', 'subtitle'],
+  countdown: ['done', 'lblDays', 'lblHours', 'lblMins', 'lblSecs'],
+  filter: ['all', 'tags'],
+  compare: ['beforeAlt', 'afterAlt', 'beforeLabel', 'afterLabel'],
+  timeline: [['items', 'tag', 'title', 'detail']],
+  progress: [['items', 'label', 'unit']],
+  hotspot: ['alt', ['items', 'label', 'title', 'detail']],
+  strips: [['items', 'alt', 'tag', 'title', 'detail']],
+  switcher: [['items', 'label', 'meta', 'title', 'detail', 'alt']],
+  exhibit: [['items', 'title', 'location', 'scope', 'year', 'alt']],
+  scrolly: [['items', 'title', 'detail', 'fact', 'alt']],
+  clocks: ['openLabel', 'closedLabel', ['items', 'city', 'address', 'phone', 'linkLabel', 'alt']],
+  roster: [['items', 'name', 'role', 'seat', 'credential', 'quote', 'linkLabel', 'alt']],
+  tiers: ['usdLabel', 'eurLabel', 'gbpLabel', ['items', 'tierName', 'badge', 'priceUsd', 'priceEur', 'priceGbp', 'period', 'summary', 'features', 'ctaText']],
+  qapills: [['items', 'q', 'a', 'note', 'linkLabel']],
+  dockbar: ['submit', 'aria', 'success', ['fields', 'label', 'ph']],
+  arches: [['items', 'alt', 'caption']],
+  reel: [['reels', 'title', 'alt']],
+  grow: [['cards', 'title', 'subtitle', 'alt']],
+  deck: [['deckCards', 'tag', 'title', 'alt']],
+  metrics: [['stats', 'prefix', 'value', 'suffix', 'label', 'detail']],
+  spotlight: [['tiles', 'tag', 'title', 'detail', 'linkLabel']],
+  terminal: ['title', ['commands', 'label', 'cmd', 'output', 'note']],
+  tilt: [['tiltCards', 'tag', 'title', 'detail', 'alt']],
+  flip: [['flipCards', 'tag', 'title', 'frontNote', 'backTitle', 'detail', 'linkLabel', 'alt']],
+  chapters: [['chapters', 'chapterTitle', 'chapterSub', 'overlayText', 'alt']],
+  slotpicker: ['currencySymbol', 'submit', 'aria', 'success', 'note', 'summaryTitle', 'passHeading', 'guestHeading', 'slotHeading', 'contactHeading', 'serviceLabel', 'guestLabel', 'timeLabel', 'totalLabel', 'perGuestLabel', 'fixedLabel', ['passes', 'passName', 'passMeta', 'unitPrice'], ['slots', 'time'], ['fields', 'label', 'ph']],
 };
 /* Embed HTML remains searchable, but it is executable on the published page and therefore only
    an owner may edit it. Shared by the inspector and the server-side content boundary. */
@@ -4908,7 +6550,24 @@ const PAGE_TEXT = [['title', 'Browser title'], ['desc', 'Meta description'], ['n
 const SLOT_LABEL = {
   text: 'Text', html: 'Rich text', label: 'Label', alt: 'Alt text', caption: 'Caption',
   q: 'Question', a: 'Answer', ph: 'Placeholder', by: 'Attribution', panel: 'Panel',
-  body: 'Rows', title: 'File name', home: 'Front page name'
+  body: 'Rows', title: 'Title', home: 'Front page name',
+  subtitle: 'Subtitle', done: 'Completed message', lblDays: 'Days label',
+  lblHours: 'Hours label', lblMins: 'Minutes label', lblSecs: 'Seconds label',
+  all: 'Reset label', tags: 'Filter tags',
+  beforeAlt: 'Before alt text', afterAlt: 'After alt text',
+  beforeLabel: 'Before badge', afterLabel: 'After badge',
+  tag: 'Phase tag', detail: 'Details', unit: 'Unit', meta: 'Meta',
+  location: 'Location', scope: 'Scope', year: 'Year', fact: 'Metric note',
+  city: 'City', address: 'Address', phone: 'Phone', linkLabel: 'Link label',
+  openLabel: 'Open label', closedLabel: 'Closed label',
+  name: 'Name', role: 'Role', seat: 'Office', credential: 'Credential', quote: 'Quote',
+  usdLabel: 'USD label', eurLabel: 'EUR label', gbpLabel: 'GBP label',
+  tierName: 'Tier name', badge: 'Badge', priceUsd: 'USD price', priceEur: 'EUR price', priceGbp: 'GBP price',
+  period: 'Period', summary: 'Summary', features: 'Features', ctaText: 'Button text', note: 'Note',
+  submitLabel: 'Submit label', ariaLabel: 'Accessible label', fieldLabel: 'Field label', choices: 'Choices',
+  chapterTitle: 'Chapter title', chapterSub: 'Chapter subtitle', overlayText: 'Overlay text',
+  currencySymbol: 'Currency', timeSlots: 'Time slots', confirmLabel: 'Confirm label', summaryTitle: 'Summary title',
+  phoneNote: 'Note', passName: 'Pass name', passMeta: 'Pass details', unitPrice: 'Price'
 };
 
 /* Where an asset reference can sit. Same shape as `TEXT_SLOTS`: a bare string is a prop, an
@@ -4924,7 +6583,23 @@ const SLOT_LABEL = {
 const ASSET_SLOTS: Record<string, (string | string[])[]> = {
   image: ['src'],
   video: ['src', 'poster'],
-  gallery: [['items', 'src']]
+  audio: ['src', 'artwork'],
+  gallery: [['items', 'src']],
+  compare: ['beforeSrc', 'afterSrc'],
+  hotspot: ['src'],
+  strips: [['items', 'src']],
+  switcher: [['items', 'src']],
+  exhibit: [['items', 'src']],
+  scrolly: [['items', 'src']],
+  clocks: [['items', 'src']],
+  roster: [['items', 'src']],
+  arches: [['items', 'src']],
+  reel: [['reels', 'src', 'poster']],
+  grow: [['cards', 'src']],
+  deck: [['deckCards', 'src']],
+  tilt: [['tiltCards', 'src']],
+  flip: [['flipCards', 'src']],
+  chapters: [['chapters', 'src']]
 };
 
 /** Which prop keys, for this widget type, hold words rather than settings.
@@ -5771,7 +7446,7 @@ function relink(from: string, to: string) {
     if (vals) linkKeys(findComponent(node.use)).forEach(k => { if (vals[k]) vals[k] = swap(vals[k]); });
     if (p.link !== undefined) p.link = swap(p.link);
     if (hasItemHrefs(node) && Array.isArray(p.items)) {
-      (p.items as NavItem[]).forEach(it => { it.href = swap(it.href); });
+      (p.items as NavItem[]).forEach(it => { if (it.href !== undefined) it.href = swap(it.href); });
     }
     if (node.type === 'text' && typeof p.html === 'string') {
       p.html = p.html.replace(/href="([^"]*)"/g, (whole, h) => {
@@ -7476,7 +9151,7 @@ function nudgeMany(ids: string[], dir: number) {
 
 
 /* ---- schema migration ------------------------------------------------ */
-const SCHEMA = 16;                       // bump when the stored shape changes
+const SCHEMA = 17;                       // schema 17 requires the default accordion motion runtime
 function migrate(d: any) {
   if (!d || !d.pages || !d.pages.length) return null;
   /* `v` was the editor-backup marker before the document schema became an explicit part of
@@ -7710,6 +9385,7 @@ function migrate(d: any) {
   /* v15 -> v16: page-owned header/footer arrays and explicit hidden regions. Missing fields
      keep inheritance unchanged. The version gate prevents older renderers silently dropping
      visible page-owned content. Every owned tree participates in migrations above. */
+  everyNode(n => { if (n && n.props && (n.type === 'dockbar' || n.type === 'slotpicker')) normalizeFormBlock(n.type, n.props); });
   /* `v` is an input compatibility marker, not part of `Doc`. Adding it to an already-current
      document makes the public save/load contract oscillate: `migrate()` adds `v`, then
      `restore()` + `doc()` drops it because state stores only the typed document fields. Keep
@@ -8907,10 +10583,33 @@ const PFX = 'pagecraft-';
 const widgetSlug = (type: string) => type === 'text' ? 'wysiwyg' : slugify((DEF[type] && DEF[type].label) || type);
 const nodeClass = (n: PcNode) => PFX + String(n.id).replace(/^n/, '');
 const autoId = (n: PcNode) => `${PFX}${widgetSlug(n.type)}-${String(n.id).replace(/^n/, '')}`;
+/** Ids a block writes for each of its items, so the public id allocator can reserve them. */
+const ITEM_ID_PARTS: Partial<Record<WidgetType, string[]>> = {
+  progress: ['p'], hotspot: ['hs'], switcher: ['sw-t', 'sw-p'], roster: ['panel', 'tab'],
+  qapills: ['pill', 'ans'], chapters: ['ch-p', 'ch-b']
+};
 const domIdOf = (n: PcNode) => (n.adv && n.adv.htmlId) ? n.adv.htmlId : autoId(n);
 const selOf = (n: PcNode) => '.' + nodeClass(n);
 
-const IMAGE_CONTENT_STYLE = new Set(['height', 'object-fit', 'border-radius', 'opacity', 'filter']);
+/* I10: object-position belongs on the <img> like object-fit; on a caption's figure or a link's
+   anchor it did nothing. Frozen legacy exports (schema < 17) must rebuild byte-for-byte, so
+   they keep the original list while their page renders. */
+const IMAGE_CONTENT_STYLE_LEGACY = new Set(['height', 'object-fit', 'border-radius', 'opacity', 'filter']);
+const IMAGE_CONTENT_STYLE_CURRENT = new Set([...IMAGE_CONTENT_STYLE_LEGACY, 'object-position']);
+let IMAGE_CONTENT_STYLE = IMAGE_CONTENT_STYLE_CURRENT;
+const FOCAL_IMAGE_SCHEMA = 17;
+/* Schema 17 also carries slider drag and progress, the moving tab indicator, masonry and zoom
+   in galleries and the animated lightbox. They change shared CSS, markup and runtime, so a
+   frozen export from an earlier schema renders without them and still rebuilds byte-for-byte. */
+const WIDGET_MOTION_SCHEMA = 17;
+let WIDGET_MOTION = true;
+/** Render with the output contract of a document schema (see above). Calls may nest. */
+function withImageStyles<T>(schemaVersion: number | undefined, render: () => T): T {
+  const image = IMAGE_CONTENT_STYLE, motion = WIDGET_MOTION;
+  IMAGE_CONTENT_STYLE = (schemaVersion ?? SCHEMA) < FOCAL_IMAGE_SCHEMA ? IMAGE_CONTENT_STYLE_LEGACY : IMAGE_CONTENT_STYLE_CURRENT;
+  WIDGET_MOTION = (schemaVersion ?? SCHEMA) >= WIDGET_MOTION_SCHEMA;
+  try { return render(); } finally { IMAGE_CONTENT_STYLE = image; WIDGET_MOTION = motion; }
+}
 
 /* per-node CSS for one breakpoint bucket */
 function bucket(n: PcNode, b: Bp, _editing: boolean, parent: PcNode | null = null,
@@ -8993,6 +10692,7 @@ function bucket(n: PcNode, b: Bp, _editing: boolean, parent: PcNode | null = nul
     const reset: Decls = {};
     if (imageMap.height !== undefined) reset.height = 'auto';
     if (imageMap['object-fit'] !== undefined) reset['object-fit'] = 'initial';
+    if (imageMap['object-position'] !== undefined) reset['object-position'] = 'initial';
     if (imageMap['border-radius'] !== undefined) reset['border-radius'] = '0';
     if (imageMap.opacity !== undefined) reset.opacity = '1';
     if (imageMap.filter !== undefined) reset.filter = 'none';
@@ -9047,6 +10747,7 @@ function bucket(n: PcNode, b: Bp, _editing: boolean, parent: PcNode | null = nul
       const reset: Decls = {};
       if (imageState.height !== undefined) reset.height = 'auto';
       if (imageState['object-fit'] !== undefined) reset['object-fit'] = 'initial';
+      if (imageState['object-position'] !== undefined) reset['object-position'] = 'initial';
       if (imageState['border-radius'] !== undefined) reset['border-radius'] = '0';
       if (imageState.opacity !== undefined) reset.opacity = '1';
       if (imageState.filter !== undefined) reset.filter = 'none';
@@ -9293,8 +10994,9 @@ function publicFormControlsUsed(lists: PcNode[][]) {
   let select = false, date = false;
   const rendered = [...usedComponents(lists).map(component => [component.node]), ...lists];
   rendered.forEach(list => eachNode(list, node => {
-    if (node.type !== 'form') return;
-    const fields = Array.isArray(node.props.fields) ? node.props.fields : [];
+    // Booking choices are their own buttons and a Docked bar uses the browser's own controls.
+    if (node.type !== 'form' && node.type !== 'slotpicker') return;
+    const fields: FormField[] = formBlockProps(node.type, node.props as PropBag).fields || [];
     if (fields.some(field => field.type === 'select')) select = true;
     if (fields.some(field => field.type === 'date')) date = true;
   }));
@@ -9309,20 +11011,150 @@ function publicFormControlCssFor(lists: PcNode[][], editing: boolean) {
   return editing ? '' : publicFormControlCss(publicFormControlsUsed(lists));
 }
 
-function wordpressStyles(pg: Page) {
+const VIDEO_LIGHTBOX_CSS = `.pagecraft-video-lightbox-stage{
+  width:100%;height:100%;display:flex;align-items:center;justify-content:center;
+  padding:clamp(16px,5vw,64px);box-sizing:border-box;
+}
+.pagecraft-video-lightbox-frame{
+  position:relative;width:min(100%,1120px,calc((100vh - 96px) * var(--pc-vr,16 / 9)));
+  aspect-ratio:var(--pc-vr,16 / 9);background:#000;border-radius:12px;overflow:hidden;
+  box-shadow:0 28px 80px rgba(0,0,0,.65);
+}
+.pagecraft-video-lightbox-frame>iframe,.pagecraft-video-lightbox-frame>video{
+  position:absolute;inset:0;width:100%;height:100%;border:0;display:block;
+}`;
+
+function extraWidgetsUsed(lists: PcNode[][]) {
+  let audio = false, countdown = false, marquee = false, filter = false, videoLightbox = false;
+  let floating = false, compare = false, timeline = false, progress = false, hotspot = false, strips = false, switcher = false, exhibit = false, scrolly = false, clocks = false, roster = false, tiers = false, qapills = false, dockbar = false, arches = false, chapters = false, slotpicker = false, reel = false, grow = false, deck = false, metrics = false, spotlight = false, terminal = false, tilt = false, flip = false;
+  const rendered = [...usedComponents(lists).map(component => [component.node]), ...lists];
+  rendered.forEach(list => eachNode(list, node => {
+    if (node.type === 'section' && (node.props.floating || node.bind?.floating)) floating = true;
+    else if (node.type === 'audio') audio = true;
+    else if (node.type === 'countdown') countdown = true;
+    else if (node.type === 'marquee') marquee = true;
+    else if (node.type === 'filter') filter = true;
+    else if (node.type === 'compare') compare = true;
+    else if (node.type === 'timeline') timeline = true;
+    else if (node.type === 'progress') progress = true;
+    else if (node.type === 'hotspot') hotspot = true;
+    else if (node.type === 'strips') strips = true;
+    else if (node.type === 'switcher') switcher = true;
+    else if (node.type === 'exhibit') exhibit = true;
+    else if (node.type === 'scrolly') scrolly = true;
+    else if (node.type === 'clocks') clocks = true;
+    else if (node.type === 'roster') roster = true;
+    else if (node.type === 'tiers') tiers = true;
+    else if (node.type === 'qapills') qapills = true;
+    else if (node.type === 'dockbar') dockbar = true;
+    else if (node.type === 'arches') arches = true;
+    else if (node.type === 'chapters') chapters = true;
+    else if (node.type === 'slotpicker') slotpicker = true;
+    else if (node.type === 'reel') reel = true;
+    else if (node.type === 'grow') grow = true;
+    else if (node.type === 'deck') deck = true;
+    else if (node.type === 'metrics') metrics = true;
+    else if (node.type === 'spotlight') spotlight = true;
+    else if (node.type === 'terminal') terminal = true;
+    else if (node.type === 'tilt') tilt = true;
+    else if (node.type === 'flip') flip = true;
+    else if (node.type === 'video' && (node.props.lightbox || node.bind?.lightbox)) videoLightbox = true;
+  }));
+  return { audio, countdown, marquee, filter, videoLightbox, floating, compare, timeline, progress, hotspot, strips, switcher, exhibit, scrolly, clocks, roster, tiers, qapills, dockbar, arches, chapters, slotpicker, reel, grow, deck, metrics, spotlight, terminal, tilt, flip };
+}
+
+function extraWidgetCss(used: {
+  audio: boolean; countdown: boolean; marquee: boolean; filter: boolean; videoLightbox?: boolean;
+  floating?: boolean; compare?: boolean; timeline?: boolean; progress?: boolean; hotspot?: boolean; strips?: boolean; switcher?: boolean; exhibit?: boolean; scrolly?: boolean; clocks?: boolean; roster?: boolean; tiers?: boolean; qapills?: boolean; dockbar?: boolean; arches?: boolean; chapters?: boolean; slotpicker?: boolean; reel?: boolean; grow?: boolean; deck?: boolean; metrics?: boolean; spotlight?: boolean; terminal?: boolean; tilt?: boolean; flip?: boolean;
+}) {
+  return (used.floating ? `\n${FLOATING_SECTION_CSS}` : '')
+    + (used.audio ? `\n${AUDIO_CSS}` : '')
+    + (used.countdown ? `\n${COUNTDOWN_CSS}` : '')
+    + (used.marquee ? `\n${MARQUEE_CSS}` : '')
+    + (used.filter ? `\n${FILTER_CSS}` : '')
+    + (used.compare ? `\n${COMPARE_CSS}` : '')
+    + (used.timeline ? `\n${TIMELINE_CSS}` : '')
+    + (used.progress ? `\n${PROGRESS_CSS}` : '')
+    + (used.hotspot ? `\n${HOTSPOT_CSS}` : '')
+    + (used.strips ? `\n${STRIPS_CSS}` : '')
+    + (used.switcher ? `\n${SWITCHER_CSS}` : '')
+    + (used.exhibit ? `\n${EXHIBIT_CSS}` : '')
+    + (used.scrolly ? `\n${SCROLLY_CSS}` : '')
+    + (used.clocks ? `\n${CLOCKS_CSS}` : '')
+    + (used.roster ? `\n${ROSTER_CSS}` : '')
+    + (used.tiers ? `\n${TIERS_CSS}` : '')
+    + (used.qapills ? `\n${QAPILLS_CSS}` : '')
+    + (used.dockbar ? `\n${DOCKBAR_CSS}` : '')
+    + (used.arches ? `\n${ARCHES_CSS}` : '')
+    + (used.chapters ? `\n${CHAPTERS_CSS}` : '')
+    + (used.slotpicker ? `\n${SLOTPICKER_CSS}` : '')
+    + (used.reel ? `\n${REEL_CSS}` : '')
+    + (used.grow ? `\n${GROW_CSS}` : '')
+    + (used.deck ? `\n${DECK_CSS}` : '')
+    + (used.metrics ? `\n${METRICS_CSS}` : '')
+    + (used.spotlight ? `\n${SPOTLIGHT_CSS}` : '')
+    + (used.terminal ? `\n${TERMINAL_CSS}` : '')
+    + (used.tilt ? `\n${TILT_CSS}` : '')
+    + (used.flip ? `\n${FLIP_CSS}` : '')
+    + (used.videoLightbox ? `\n${VIDEO_LIGHTBOX_CSS}` : '');
+}
+
+function extraWidgetCssFor(lists: PcNode[][], _editing: boolean) {
+  return extraWidgetCss(extraWidgetsUsed(lists));
+}
+
+function wordpressStyles(pg: Page, schemaVersion?: number) {
+  return withImageStyles(schemaVersion, () => wordpressStylesFor(pg));
+}
+function wordpressStylesFor(pg: Page) {
   const globalTrees = [state.header, state.footer];
   const globalMoves = animUsed(globalTrees);
   const pageMoves = animUsed(pageTrees(pg));
   const globalControls = publicFormControlsUsed(globalTrees);
   const pageControls = publicFormControlsUsed(pageTrees(pg));
+  const globalExtra = extraWidgetsUsed(globalTrees);
+  const pageExtra = extraWidgetsUsed(pageTrees(pg));
   return {
     global: tidy(foundationCss(false) + treeRuleCss(globalTrees, false)
       + publicFormControlCss(globalControls)
+      + extraWidgetCss(globalExtra)
       + (globalMoves ? `\n${ANIM_CSS}\n${ANIM_CALM}` : '')),
     page: tidy(treeRuleCss(pageTrees(pg), false)
       + publicFormControlCss({
         select: pageControls.select && !globalControls.select,
         date: pageControls.date && !globalControls.date,
+      })
+      + extraWidgetCss({
+        floating: pageExtra.floating && !globalExtra.floating,
+        audio: pageExtra.audio && !globalExtra.audio,
+        countdown: pageExtra.countdown && !globalExtra.countdown,
+        marquee: pageExtra.marquee && !globalExtra.marquee,
+        filter: pageExtra.filter && !globalExtra.filter,
+        compare: pageExtra.compare && !globalExtra.compare,
+        timeline: pageExtra.timeline && !globalExtra.timeline,
+        progress: pageExtra.progress && !globalExtra.progress,
+        hotspot: pageExtra.hotspot && !globalExtra.hotspot,
+        strips: pageExtra.strips && !globalExtra.strips,
+        switcher: pageExtra.switcher && !globalExtra.switcher,
+        exhibit: pageExtra.exhibit && !globalExtra.exhibit,
+        scrolly: pageExtra.scrolly && !globalExtra.scrolly,
+        clocks: pageExtra.clocks && !globalExtra.clocks,
+        roster: pageExtra.roster && !globalExtra.roster,
+        tiers: pageExtra.tiers && !globalExtra.tiers,
+        qapills: pageExtra.qapills && !globalExtra.qapills,
+        dockbar: pageExtra.dockbar && !globalExtra.dockbar,
+        arches: pageExtra.arches && !globalExtra.arches,
+        chapters: pageExtra.chapters && !globalExtra.chapters,
+        slotpicker: pageExtra.slotpicker && !globalExtra.slotpicker,
+        reel: pageExtra.reel && !globalExtra.reel,
+        grow: pageExtra.grow && !globalExtra.grow,
+        deck: pageExtra.deck && !globalExtra.deck,
+        metrics: pageExtra.metrics && !globalExtra.metrics,
+        spotlight: pageExtra.spotlight && !globalExtra.spotlight,
+        terminal: pageExtra.terminal && !globalExtra.terminal,
+        tilt: pageExtra.tilt && !globalExtra.tilt,
+        flip: pageExtra.flip && !globalExtra.flip,
+        videoLightbox: pageExtra.videoLightbox && !globalExtra.videoLightbox,
       })
       + (pageMoves && !globalMoves ? `\n${ANIM_CSS}\n${ANIM_CALM}` : ''))
   };
@@ -9404,7 +11236,12 @@ a.pagecraft-box{color:inherit;text-decoration:none}
 .pagecraft-slider>[class]{flex:0 0 var(--sl-w,100%);scroll-snap-align:start;min-width:0}
 .pagecraft-slider>*{scroll-snap-align:start;min-width:0}
 .pagecraft-slider:focus-visible{outline:3px solid currentColor;outline-offset:3px}
-.pagecraft-slide-btn{
+${WIDGET_MOTION ? `.pagecraft-slider[data-dragging]{cursor:grabbing;scroll-snap-type:none;-webkit-user-select:none;user-select:none}
+.pagecraft-slider-progress{height:3px;width:min(240px,64%);margin:18px auto 0;border-radius:999px;background:color-mix(in srgb,currentColor 16%,transparent);overflow:hidden}
+.pagecraft-slider-progress[hidden]{display:none}
+.pagecraft-slider-progress-fill{display:block;height:100%;width:16%;border-radius:999px;background:var(--c-brand,currentColor);transition:width .24s cubic-bezier(.22,1,.36,1)}
+.controls-bottom>.pagecraft-slider-progress{grid-column:2;grid-row:2;margin-top:0;width:min(220px,46vw)}
+` : ''}.pagecraft-slide-btn{
   position:absolute;top:50%;translate:0 -50%;z-index:2;
   width:36px;height:36px;display:grid;place-items:center;cursor:pointer;
   border:1px solid var(--c-line,#e5e1d6);border-radius:99px;
@@ -9492,14 +11329,18 @@ a.pagecraft-box{color:inherit;text-decoration:none}
 .pagecraft-table[data-rules=all] th,.pagecraft-table[data-rules=all] td{border:1px solid var(--tbl-line,#e5e1d6)}
 .pagecraft-table[data-zebra] tbody tr:nth-child(even)>td{background:var(--tbl-zebra,#f8f6ef)}
 .pagecraft-tabs{width:100%;overflow-wrap:anywhere}
-.pagecraft-tablist{display:flex;flex-wrap:wrap;gap:var(--tb-gap,22px);justify-content:var(--tb-align,flex-start);border-bottom:1px solid var(--tb-line,#e5e1d6)}
-.pagecraft-tab{
+.pagecraft-tablist{${WIDGET_MOTION ? 'position:relative;' : ''}display:flex;flex-wrap:wrap;gap:var(--tb-gap,22px);justify-content:var(--tb-align,flex-start);border-bottom:1px solid var(--tb-line,#e5e1d6)}
+${WIDGET_MOTION ? `.pagecraft-tab-indicator{position:absolute;left:0;top:0;height:2px;border-radius:999px;background:var(--tb-on,#111311);pointer-events:none;opacity:0;transition:transform .36s cubic-bezier(.22,1.18,.36,1),width .36s cubic-bezier(.22,1.18,.36,1),opacity .18s ease}
+.pagecraft-tab-indicator[data-tab-ind-ready]{opacity:1}
+.pagecraft-tab-indicator[data-tab-ind-init]{transition:none}
+` : ''}.pagecraft-tab{
   background:none;border:0;cursor:pointer;min-width:0;max-width:100%;padding:var(--tb-pad,10px 2px);margin-bottom:-1px;
   font:inherit;font-size:var(--tb-size,15px);font-weight:var(--tb-weight,500);
   color:var(--tb-off,#5f6660);border-bottom:2px solid transparent;transition:color .16s,border-color .16s;
 }
 .pagecraft-tab.on{color:var(--tb-on,#111311);border-bottom-color:var(--tb-on,#111311)}
-.pagecraft-tab:focus-visible{outline:3px solid currentColor;outline-offset:2px}
+${WIDGET_MOTION ? `.pagecraft-tablist[data-tabs-spring] .pagecraft-tab.on{border-bottom-color:transparent}
+` : ''}.pagecraft-tab:focus-visible{outline:3px solid currentColor;outline-offset:2px}
 .pagecraft-tabpanel{padding-top:var(--tb-body-pad,20px);font-size:var(--tb-body-size,16px);color:var(--tb-body-color,#111311)}
 .pagecraft-tabpanel>:first-child{margin-top:0}
 .pagecraft-tabpanel>:last-child{margin-bottom:0}
@@ -9639,26 +11480,35 @@ a.pagecraft-box{color:inherit;text-decoration:none}
 }
 
 .pagecraft-gallery{display:grid;grid-template-columns:repeat(var(--g-cols,3),minmax(0,1fr));gap:var(--g-gap,12px);width:100%}
-.pagecraft-gallery-item{margin:0;display:flex;flex-direction:column;min-width:0}
+${WIDGET_MOTION ? `.pagecraft-gallery-masonry{display:block;columns:var(--g-cols,3);column-gap:var(--g-gap,12px)}
+.pagecraft-gallery-masonry .pagecraft-gallery-item{display:block;break-inside:avoid;margin:0 0 var(--g-gap,12px)}
+.pagecraft-gallery-masonry .pagecraft-gallery-frame{aspect-ratio:auto}
+.pagecraft-gallery-masonry .pagecraft-gallery-img{height:auto}
+` : ''}.pagecraft-gallery-item{margin:0;display:flex;flex-direction:column;min-width:0}
 .pagecraft-gallery-frame{
   display:block;position:relative;overflow:hidden;
   border-radius:var(--g-radius,10px);background:rgba(17,19,17,.05);
 }
 .pagecraft-gallery-img{display:block;width:100%;height:auto}
-.pagecraft-gallery-fixed .pagecraft-gallery-frame{aspect-ratio:var(--g-ratio,4 / 3)}
+${WIDGET_MOTION ? `.pagecraft-gallery a.pagecraft-gallery-frame .pagecraft-gallery-img{transition:transform .38s cubic-bezier(.22,1,.36,1)}
+.pagecraft-gallery a.pagecraft-gallery-frame:hover .pagecraft-gallery-img{transform:scale(1.035)}
+` : ''}.pagecraft-gallery-fixed .pagecraft-gallery-frame{aspect-ratio:var(--g-ratio,4 / 3)}
 .pagecraft-gallery-fixed .pagecraft-gallery-img{height:100%;object-fit:var(--g-fit,cover)}
 .pagecraft-gallery-caption{font-size:.82em;opacity:.7;margin-top:.5em}
-.pagecraft-lightbox{
+${WIDGET_MOTION ? `@keyframes pc-lb-backdrop{from{opacity:0}to{opacity:1}}
+` : ''}.pagecraft-lightbox{
   padding:0;border:0;background:transparent;width:100%;height:100%;
   max-width:100vw;max-height:100vh;overflow:hidden;
 }
 .pagecraft-lightbox::backdrop{background:rgba(10,12,10,.93)}
-.pagecraft-lightbox-fig{
+${WIDGET_MOTION ? `.pagecraft-lightbox[open]::backdrop{animation:pc-lb-backdrop .22s ease}
+` : ''}.pagecraft-lightbox-fig{
   margin:0;width:100%;height:100%;display:flex;flex-direction:column;
   align-items:center;justify-content:center;gap:16px;padding:clamp(16px,4vw,48px);
 }
-.pagecraft-lightbox-img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px}
-.pagecraft-lightbox-cap{margin:0;color:#f2f2ee;font-size:14px;line-height:1.5;text-align:center;max-width:64ch}
+.pagecraft-lightbox-img{max-width:100%;max-height:100%;object-fit:contain;border-radius:6px${WIDGET_MOTION ? ';opacity:0;transform:scale(.93);transition:transform .32s cubic-bezier(.22,1,.36,1),opacity .22s ease' : ''}}
+${WIDGET_MOTION ? `.pagecraft-lightbox-img[data-lb-ready]{opacity:1;transform:scale(1)}
+` : ''}.pagecraft-lightbox-cap{margin:0;color:#f2f2ee;font-size:14px;line-height:1.5;text-align:center;max-width:64ch}
 ${LIGHTBOX_FAILURE_CSS}
 .pagecraft-lightbox-btn{
   position:absolute;top:50%;transform:translateY(-50%);width:46px;height:46px;
@@ -9769,7 +11619,10 @@ ${m.css || ''}
 .s-starthero .pv-b{fill:#d5dad3}.s-starthero .pv-l{fill:#adb7bf}.s-starthero .pv-h{fill:#8f9a90}.s-starthero .pv-g{fill:#b7f34a}
 
 /* selection: green outline plus the eight handles from the product screens */
-#s-hud{position:absolute;top:0;left:0;z-index:9998;pointer-events:none}
+/* As wide as the page and clipped across it: handles past an edge that touches the frame
+   must not widen the canvas page (a phone canvas grew a sideways scrollbar). Height stays 0
+   and visible, so nothing is clipped vertically. */
+#s-hud{position:absolute;top:0;left:0;width:100%;height:0;overflow-x:clip;z-index:9998;pointer-events:none}
 /* Everything below divides by --z so it stays the same size on screen whatever the
    canvas is scaled to. The frame's *position* still comes from the element, which is
    what keeps it locked on; only its thickness is corrected. */
@@ -9806,6 +11659,8 @@ ${m.css || ''}
 #s-hud .qa[data-side=bottom]{transform:scale(calc(1 / var(--z,1))) translateY(15px)}
 #s-hud .qa[data-side=left]{transform:scale(calc(1 / var(--z,1))) translateX(-15px)}
 #s-hud .qa[data-side=right]{transform:scale(calc(1 / var(--z,1))) translateX(15px)}
+#s-hud .qa[data-side=left].inside{transform:scale(calc(1 / var(--z,1))) translateX(15px)}
+#s-hud .qa[data-side=right].inside{transform:scale(calc(1 / var(--z,1))) translateX(-15px)}
 #s-hud .qa:hover,#s-hud .qa:focus-visible{background:#fff;outline:none}
 #s-hud .qa svg{width:12px;height:12px;stroke-width:2.2}
 #s-hud .qa-line{position:absolute;background:#b7f34a;pointer-events:none;border-radius:2px;box-shadow:0 0 0 1px rgba(17,19,17,.35)}
@@ -9831,6 +11686,86 @@ ${m.css || ''}
 #s-drop-label{position:absolute;z-index:10000;pointer-events:none;box-sizing:border-box;width:max-content;max-width:calc(100vw * var(--z,1) - 8px);padding:5px 8px;border-radius:4px;background:#111311;color:#f5f7f8;font:500 ${UI_TEXT_SIZES.label} "DM Sans",system-ui,sans-serif;transform:scale(calc(1 / var(--z,1)));transform-origin:0 0;white-space:normal}
 #s-drop.box{background:#b7f34a24;border:1.5px solid #b7f34a;border-radius:8px;box-shadow:none}
 ` : '');
+}
+
+function audioSrc(p: PropBag) {
+  const src = String(p.src || '').trim();
+  if (!src) return { kind: 'none' as const, url: '' };
+  if (/^[\\/]{2}/.test(src) || /[\u0000-\u001f\u007f]/.test(src)
+    || /^(?:%(?:0[0-9a-f]|1[0-9a-f]|7f))/i.test(src)) return { kind: 'invalid' as const, url: '' };
+  if (/^asset:[A-Za-z0-9][A-Za-z0-9._:-]*(?:@\d+)?$/.test(src)
+    || /^data:audio\/[a-z0-9.+-]+(?:;[^,]*)?,/i.test(src)) return { kind: 'valid' as const, url: src };
+  const scheme = /^([A-Za-z][A-Za-z0-9+.-]*):/.exec(src);
+  if (scheme) {
+    if (!/^https?$/i.test(scheme[1]) || !/^https?:\/\//i.test(src)) return { kind: 'invalid' as const, url: '' };
+    try {
+      const url = new URL(src);
+      if (!['http:', 'https:'].includes(url.protocol) || url.username || url.password) return { kind: 'invalid' as const, url: '' };
+      return { kind: 'valid' as const, url: src };
+    } catch { return { kind: 'invalid' as const, url: '' }; }
+  }
+  return /\.(mp3|wav|ogg|oga|m4a|aac|flac|opus|weba)(\?|#|$)/i.test(src) || /^\/[^/]/.test(src)
+    ? { kind: 'valid' as const, url: src }
+    : { kind: 'invalid' as const, url: '' };
+}
+
+function stripDuplicateIds(html: string) {
+  return html
+    .replace(/\s+id=(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/\s+tabindex=(?:"[^"]*"|'[^']*'|[^\s>]+)/gi, '')
+    .replace(/<(a|button|input|select|textarea|summary)(?=[\s>])/gi, '<$1 tabindex="-1"');
+}
+
+function parseTagList(raw: unknown): string[] {
+  const seen = new Set<string>();
+  const out: string[] = [];
+  for (const part of String(raw == null ? '' : raw).split(',')) {
+    const clean = part.trim();
+    const key = clean.toLowerCase();
+    if (clean && !seen.has(key)) {
+      seen.add(key);
+      out.push(clean);
+    }
+  }
+  return out;
+}
+
+function collectFilterTags(n: PcNode): string[] {
+  const authored = parseTagList(n.props.tags);
+  if (authored.length) return authored;
+  const seen = new Set<string>();
+  const out: string[] = [];
+  const walk = (nodes: PcNode[]) => {
+    for (const child of nodes) {
+      if (child.type === 'box' && child.props.tags) {
+        for (const tag of parseTagList(child.props.tags)) {
+          const key = tag.toLowerCase();
+          if (!seen.has(key)) { seen.add(key); out.push(tag); }
+        }
+      }
+      if (child.children?.length) walk(child.children);
+    }
+  };
+  walk(n.children || []);
+  return out;
+}
+
+function countdownParts(target: unknown) {
+  const raw = String(target == null ? '' : target).trim();
+  if (!raw) return { valid: false, done: false, d: '--', h: '--', m: '--', s: '--' };
+  const ms = Date.parse(raw);
+  if (!Number.isFinite(ms)) return { valid: false, done: false, d: '--', h: '--', m: '--', s: '--' };
+  const diff = ms - Date.now();
+  if (diff <= 0) return { valid: true, done: true, d: '0', h: '00', m: '00', s: '00' };
+  const totalSec = Math.floor(diff / 1000);
+  const pad = (v: number) => v < 10 ? '0' + v : String(v);
+  return {
+    valid: true, done: false,
+    d: String(Math.floor(totalSec / 86400)),
+    h: pad(Math.floor((totalSec % 86400) / 3600)),
+    m: pad(Math.floor((totalSec % 3600) / 60)),
+    s: pad(totalSec % 60)
+  };
 }
 
 /* --------------------------------------------------------- node markup */
@@ -9893,6 +11828,7 @@ const embedUrl = (p: any) => {
 };
 /* A facade keeps the player's ~600KB off the page until someone clicks it. */
 const canFacade = (p: any) => p.facade && !p.autoplay && ['youtube', 'vimeo'].includes(vidSrc(p).kind);
+const canVideoLightbox = (p: any) => !!p.lightbox && !['none', 'invalid'].includes(vidSrc(p).kind);
 
 function vid(p: any) {
   const source = vidSrc(p);
@@ -9976,7 +11912,7 @@ function demoteMainTags(html: unknown) {
   return out;
 }
 
-const BICON: Record<string, string> = { arrow: IC.arrow, check: IC.check, plus: IC.plus };
+const BICON: Record<string, string> = { arrow: PUBLISHED_GLYPHS.arrow, check: PUBLISHED_GLYPHS.check, plus: PUBLISHED_GLYPHS.plus };
 /* Prev, the numbers, next. A `<nav>` because it is a set of navigation links, with
    aria-current on the page you are on so a screen reader is told where it is rather than
    left to infer it from the styling. The current page is not a link — linking to where you
@@ -10127,11 +12063,14 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
       if (p.mobileMenu !== 'fullscreen' && mobileMenuDefinition({ ...n, props: p } as PcNode)) family.push(root + '-menu-content');
     } else if (n.type === 'tabs' && Array.isArray(p.items)) {
       p.items.forEach((_, i) => family.push(root + '-t' + i, root + '-p' + i));
-    } else if (n.type === 'form') {
-      if (Array.isArray(p.fields)) p.fields.forEach((_, i) => family.push(root + '-f' + i));
+    } else if (isFormType(n.type)) {
+      formFieldsOf(n.type, p as PropBag).forEach((_, i) => family.push(root + '-f' + i));
       if (!resolveFormHandling(p, String(self.id || n.id).replace(/[^A-Za-z0-9_-]/g, '')).action) family.push(root + '-status');
     } else if (n.type === 'image' && captionNamesImageLink(p, o)) {
       family.push(root + '-caption');
+    } else if (ITEM_ID_PARTS[n.type]) {
+      const rows = n.type === 'chapters' ? (p as any).chapters : p.items;
+      if (Array.isArray(rows)) rows.forEach((_, i) => ITEM_ID_PARTS[n.type]!.forEach(part => family.push(`${root}-${part}-${i}`)));
     }
     return family;
   };
@@ -10185,7 +12124,7 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
     placementPath: (o.placementPath?.length || 0) > 1 ? o.placementPath : undefined
   } : o2;
   const kids = n.type === 'list' ? '' : kidList.map(c => renderNode(c, kidOpts)).join('');
-  if (o.formRouting && n.type !== 'list' && n.type !== 'nav' && n.type !== 'form') return '';
+  if (o.formRouting && n.type !== 'list' && n.type !== 'nav' && !isFormType(n.type)) return '';
   const p = boundProps(n, o2.col || null, o2.item || null, o.inst || null, o.cdef || null);
   /* A link opens in a new tab or it does not. `target` is a prop a binding can write anything
      into, so nothing but `_blank` becomes an attribute. */
@@ -10207,7 +12146,8 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
     case 'section': {
       const tag = p.tag && SEC_TAGS.includes(p.tag) ? p.tag : 'section';
       const inner = kids || (o.edit ? `<div class="s-empty">${svg('plus', 12)} Drop a Row or component here</div>` : '');
-      return `<${tag} ${at()} ${cx('pagecraft-section')}><div class="pagecraft-container${p.width === 'full' ? ' full' : ''}">${inner}</div></${tag}>`;
+      const flt = p.floating ? ` data-floating="1"${o.edit ? ' data-floating-edit="1"' : ''}` : '';
+      return `<${tag} ${at()} ${cx('pagecraft-section')}${flt}><div class="pagecraft-container${p.width === 'full' ? ' full' : ''}">${inner}</div></${tag}>`;
     }
     case 'row':
       return `<div ${at()} ${cx('pagecraft-row')}>${kids || (o.edit ? `<div class="s-empty">${svg('plus', 12)} Drop a Column</div>` : '')}</div>`;
@@ -10217,6 +12157,8 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
          than every row storing it. */
       const mode = p.layout === 'flex' || p.layout === 'grid' ? ' l-' + p.layout : '';
       const href = pageHref(p.link, o);
+      const tags = String(p.tags == null ? '' : p.tags).trim();
+      const tagAttr = tags ? ` data-filter-tags="${esc(tags)}"` : '';
       // An empty painted, positioned layer is decorative, not an unfinished content slot.
       const decorative = n.css.d?.position === 'absolute'
         && !!(n.css.d?.['background-image'] || n.css.d?.['background-color'] || n.css.d?.background);
@@ -10224,10 +12166,10 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
       if (href) {
         /* An anchor, and never a nested one: an `<a>` inside an `<a>` is invalid markup that
            browsers silently unnest, so the review flags it rather than this render guessing. */
-        return `<a ${at()} ${cx('pagecraft-box' + mode)} href="${esc(href)}"${blank}>${inner}</a>`;
+        return `<a ${at()} ${cx('pagecraft-box' + mode)} href="${esc(href)}"${blank}${tagAttr}>${inner}</a>`;
       }
       const tag = p.tag && BOX_TAGS.includes(p.tag) ? p.tag : 'div';
-      return `<${tag} ${at()} ${cx('pagecraft-box' + mode)}>${inner}</${tag}>`;
+      return `<${tag} ${at()} ${cx('pagecraft-box' + mode)}${tagAttr}>${inner}</${tag}>`;
     }
     case 'slider': {
       /* `tabindex` on the track, because a scrollable region a keyboard cannot reach is a
@@ -10240,10 +12182,11 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
       if (!p.arrows) return track;
       const btn = (dir: string, label: string) =>
         `<button type="button" class="pagecraft-slide-btn ${dir}" data-slide-${dir} aria-label="${label}" hidden>`
-        + `${svg('caret', 15)}</button>`;
-      return `<div class="pagecraft-slider-box${p.controlsPosition === 'bottom' ? ' controls-bottom' : ''}" data-slider>${track}`
+        + `<svg class="" width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4">${PUBLISHED_GLYPHS.caret}</svg></button>`;
+      return `<div class="pagecraft-slider-box${p.controlsPosition === 'bottom' ? ' controls-bottom' : ''}" data-slider${WIDGET_MOTION && p.pagination === 'progress' ? ' data-pagination="progress"' : ''}>${track}`
         + btn('p', 'Previous slides') + btn('n', 'Next slides')
-        + '<div class="pagecraft-slider-dots" data-slide-dots role="group" aria-label="Choose a slide" hidden></div></div>';
+        + '<div class="pagecraft-slider-dots" data-slide-dots role="group" aria-label="Choose a slide" hidden></div>'
+        + (WIDGET_MOTION ? '<div class="pagecraft-slider-progress" data-slide-progress aria-hidden="true" hidden><span class="pagecraft-slider-progress-fill" data-slide-progress-fill></span></div>' : '') + '</div>';
     }
     case 'list': {
       const lc = n.src ? findCollection(n.src) : null;
@@ -10343,11 +12286,17 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
       return `<img ${at()} src="${src}"${ss}${alt}${dim}${lz} ${cx('pagecraft-image')}>`;
     }
     case 'video': {
-      const box = `${at()} ${cx('pagecraft-video')} style="aspect-ratio:${esc(cssRatio(p.ratio) || '16 / 9')}"`;
-      if (!canFacade(p)) return `<div ${box}>${vid(p)}</div>`;
+      const ratio = cssRatio(p.ratio) || '16 / 9';
+      const box = `${at()} ${cx('pagecraft-video')} style="aspect-ratio:${esc(ratio)}"`;
+      const lb = canVideoLightbox(p);
+      if (!lb && !canFacade(p)) return `<div ${box}>${vid(p)}</div>`;
       const poster = vidPoster(p);
-      return `<div ${box} data-facade>`
-        + `<button class="pagecraft-video-play" type="button" data-embed="${esc(embedUrl(p))}" aria-label="Play video">`
+      const source = vidSrc(p);
+      const playAttrs = lb && source.kind === 'file'
+        ? `data-video-src="${esc(source.id)}"${p.controls ? ' data-video-controls=""' : ''}${p.loop ? ' data-video-loop=""' : ''}${p.muted ? ' data-video-muted=""' : ''}`
+        : `data-embed="${esc(embedUrl(lb ? { ...p, autoplay: 0 } : p))}"`;
+      return `<div ${box}${lb ? ` data-video-lightbox data-ratio="${esc(ratio)}"` : ' data-facade'}>`
+        + `<button class="pagecraft-video-play" type="button" ${playAttrs} aria-label="${lb ? 'Play video in lightbox' : 'Play video'}">`
         + (poster ? `<img src="${esc(poster)}" alt="" loading="lazy" decoding="async">` : '')
         + `<span class="pagecraft-video-icon" aria-hidden="true"></span></button></div>`;
     }
@@ -10414,15 +12363,19 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
         + childrenOf('', new Set())
         + `</ul>${mobileContent}</nav>`;
     }
-    case 'form': {
-      const fields = Array.isArray(p.fields) ? p.fields : [];
-      const enhancedControls = fields.some(f => f.type === 'date' || f.type === 'select');
+    case 'form': case 'dockbar': case 'slotpicker': {
+      const fp = formBlockProps(n.type, p as PropBag);
+      const fields = formFieldsOf(n.type, fp);
+      const choices = n.type === 'slotpicker' ? bookingChoices(fp) : [];
+      const shape = n.type === 'dockbar' ? ' pagecraft-dockbar' : n.type === 'slotpicker' ? ' pagecraft-slotpicker' : '';
+      const shapeAttr = n.type === 'dockbar' ? ' data-dockbar' : n.type === 'slotpicker' ? ` data-slotpicker${o.edit ? ' data-ready' : ''}` : '';
+      const enhancedControls = n.type !== 'dockbar' && fields.slice(choices.length).some(f => f.type === 'date' || f.type === 'select');
       const controlsAttr = enhancedControls ? ' data-pagecraft-controls' : '';
       const fid = (i: number) => domId() + '-f' + i;
       const formId = String(self.id || n.id).replace(/[^A-Za-z0-9_-]/g, '');
       if (o.formRouting) {
         const observe = (endpoint: string): ObservedFormHandling => {
-          const handling = resolveFormHandling(p, formId, endpoint);
+          const handling = resolveFormHandling(fp, formId, endpoint);
           return { ...handling, fixedQuery: formFixedQuery(handling, fields) };
         };
         o.formRouting.visit({
@@ -10433,15 +12386,17 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
         });
         return '';
       }
-      const handling = resolveFormHandling(p, formId);
+      const handling = resolveFormHandling(fp, formId);
       const act = handling.action;
       const disabled = act ? '' : ' disabled';
       const getQueryFields = formFixedQuery(handling, fields)
         .map(([name, value]) => `<input type="hidden" name="${esc(name)}" value="${esc(value)}">`)
         .join('');
       const percentWidths = fields.some(f => [100, 50, 33, 25, 20].includes(Number(f.width)));
-      const body = fields.map((f, i) => {
-        const name = esc(formFieldName(f, i));
+      const names = fields.map(formFieldName);
+      const submittedNames = handling.kind === 'cloud' ? cloudFieldNames(names) : names;
+      const drawn = fields.map((f, i) => {
+        const name = esc(submittedNames[i]);
         const req = f.required ? ' required' : '';
         const ph = f.ph ? ` placeholder="${esc(f.ph)}"` : '';
         /* Half-width fields share a row. A class rather than a declaration, so the mobile rule
@@ -10450,35 +12405,69 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
         const width = [100, 50, 33, 25, 20].includes(Number(f.width)) ? Number(f.width) : f.half ? 50 : 100;
         const half = percentWidths ? ' field-width-' + width : f.half ? ' half' : '';
         const lab = `<label for="${fid(i)}">${esc(f.label || name)}${f.required ? ' <span aria-hidden="true">*</span>' : ''}</label>`;
+        if (i < choices.length) {
+          const choice = choices[i];
+          const buttons = choice.values.map((value, k) => {
+            const pass = choice.key === 'service' ? (fp.passes as any[]).find(item => choiceValues([item?.passName])[0] === value) : null;
+            const price = parseFloat(String(pass?.unitPrice ?? ''));
+            const fixed = Number(pass?.fixedTotal) === 1;
+            const guests = choices.some(item => item.key === 'guests');
+            const suffix = fixed ? String(fp.fixedLabel ?? 'total') : guests ? String(fp.perGuestLabel ?? '/ guest') : '';
+            const priced = pass && Number.isFinite(price) ? ` data-price="${price}" data-fixed="${fixed ? 1 : 0}"` : '';
+            const state = `type="button" data-sp-value="${esc(value)}"${priced} aria-pressed="${k === 0 ? 'true' : 'false'}"${disabled}`;
+            return pass
+              ? `<button class="pagecraft-sp-pass" ${state}><span class="pagecraft-sp-pass-name">${esc(value)}</span>`
+                + (pass.passMeta ? `<span class="pagecraft-sp-pass-meta">${esc(String(pass.passMeta))}</span>` : '')
+                + (priced && Number(fp.showPrices ?? 1) ? `<span class="pagecraft-sp-pass-price">${esc(String(fp.currencySymbol ?? '€'))}${bookingMoney(price)}${suffix ? ' ' + esc(suffix) : ''}</span>` : '')
+                + `</button>`
+              : `<button class="pagecraft-sp-pill" ${state}>${esc(value)}</button>`;
+          }).join('');
+          return `<div class="pagecraft-sp-group" data-sp-choice="${choice.key}">`
+            + (choice.heading ? `<p class="pagecraft-sp-step-h" id="${fid(i)}-h">${esc(choice.heading)}</p>` : '')
+            + `<div class="pagecraft-field pagecraft-sp-native">${lab}<select id="${fid(i)}" name="${name}"${req}${disabled}>`
+            + choice.values.map(value => `<option value="${esc(value)}">${esc(value)}</option>`).join('') + `</select></div>`
+            + `<div class="pagecraft-sp-buttons ${choice.key === 'service' ? 'pagecraft-sp-passes' : 'pagecraft-sp-pills'}" role="group" ${choice.heading ? `aria-labelledby="${fid(i)}-h"` : `aria-label="${esc(choice.label)}"`}>${buttons}</div></div>`;
+        }
         if (f.type === 'checkbox') return `<div class="pagecraft-field pagecraft-field-check${half}">`
           + `<input id="${fid(i)}" name="${name}" type="checkbox"${req}${disabled}>`
           + `<label for="${fid(i)}">${esc(f.label || name)}</label></div>`;
         if (f.type === 'textarea') return `<div class="pagecraft-field${half}">${lab}`
           + `<textarea id="${fid(i)}" name="${name}" rows="4"${req}${ph}${disabled}></textarea></div>`;
         if (f.type === 'select') return `<div class="pagecraft-field${half}">${lab}`
-          + `<select id="${fid(i)}" name="${name}" data-pagecraft-select${req}${disabled}>`
+          + `<select id="${fid(i)}" name="${name}"${n.type === 'dockbar' ? '' : ' data-pagecraft-select'}${req}${disabled}>`
           + String(f.opts || '').split(',').map(o => o.trim()).filter(Boolean)
             .map(o => `<option value="${esc(o)}">${esc(o)}</option>`).join('')
           + `</select></div>`;
-        const dateAttr = f.type === 'date' ? ' data-pagecraft-date' : '';
+        const dateAttr = f.type === 'date' && n.type !== 'dockbar' ? ' data-pagecraft-date' : '';
         const dateEdit = f.type === 'date' && o.edit ? ' readonly' : '';
         return `<div class="pagecraft-field${half}">${lab}`
           + `<input id="${fid(i)}" name="${name}" type="${esc(f.type || 'text')}"${dateAttr}${dateEdit}${req}${ph}${disabled}></div>`;
-      }).join('');
+      });
+      const statusId = domId() + '-status';
+      const button = `<button type="${act ? 'submit' : 'button'}" class="pagecraft-form-button"${act ? '' : ' disabled'}>${esc(fp.submit || 'Send')}</button>`;
+      const trap = handling.kind === 'cloud' ? '<div hidden aria-hidden="true"><label>Leave empty<input name="_pc_trap" tabindex="-1" autocomplete="off"></label></div>' : '';
+      const inert = act ? '' : `<p class="pagecraft-form-status" id="${statusId}">This form is not configured to receive submissions.</p>`;
+      let inside: string;
+      if (n.type === 'slotpicker') {
+        const first = (key: string) => choices.find(choice => choice.key === key)?.values[0] || '';
+        const total = bookingTotal(fp, first('service'), first('guests') || '1');
+        const contact = drawn.slice(choices.length).join('');
+        inside = `<div class="pagecraft-sp-steps">` + drawn.slice(0, choices.length).join('')
+          + (contact ? `<div class="pagecraft-sp-group">${fp.contactHeading === '' ? '' : `<p class="pagecraft-sp-step-h">${esc(String(fp.contactHeading ?? 'Your details'))}</p>`}<div class="pagecraft-sp-contact${percentWidths ? ' pagecraft-sp-percent' : ''}">${contact}</div></div>` : '')
+          + `</div><div class="pagecraft-sp-summary">`
+          + (fp.summaryTitle === '' ? '' : `<h3 class="pagecraft-sp-sum-title">${esc(String(fp.summaryTitle ?? 'Your request'))}</h3>`)
+          + (choices.length ? `<div class="pagecraft-sp-rows">` + choices.map(choice => `<div class="pagecraft-sp-row"><span>${esc(choice.label)}</span><strong data-sp-out="${choice.key}">${esc(choice.values[0])}</strong></div>`).join('') + `</div>` : '')
+          + (total ? `<div class="pagecraft-sp-total-row" aria-live="polite"><span>${esc(String(fp.totalLabel ?? 'Estimated total'))}</span><span class="pagecraft-sp-total" data-sp-total data-sym="${esc(String(fp.currencySymbol ?? '€'))}">${esc(total)}</span></div>` : '')
+          + trap + button + (fp.note ? `<p class="pagecraft-sp-note">${esc(String(fp.note))}</p>` : '') + inert + `</div>`;
+      } else inside = drawn.join('') + trap + button + inert;
+      const classes = 'pagecraft-form' + (percentWidths ? ' pagecraft-form-percent' : '') + shape;
       if (!act) {
-        const status = domId() + '-status';
-        return `<div ${at()} ${cx('pagecraft-form' + (percentWidths ? ' pagecraft-form-percent' : ''))} role="group" aria-label="${esc(p.aria || 'Form')}" aria-describedby="${status}" data-disabled${controlsAttr}>`
-          + body
-          + `<button type="button" class="pagecraft-form-button" disabled>${esc(p.submit || 'Send')}</button>`
-          + `<p class="pagecraft-form-status" id="${status}">This form is not configured to receive submissions.</p>`
-          + `</div>`;
+        return `<div ${at()} ${cx(classes)} role="group" aria-label="${esc(fp.aria || 'Form')}" aria-describedby="${statusId}" data-disabled${controlsAttr}${shapeAttr}>${inside}</div>`;
       }
       const managed = handling.kind === 'wordpress'
         ? ` data-pagecraft-form-mode="wordpress" data-pagecraft-form-id="${esc(formId)}"` : '';
-      return `<form ${at()} ${cx('pagecraft-form' + (percentWidths ? ' pagecraft-form-percent' : ''))} aria-label="${esc(p.aria || 'Form')}" action="${esc(act)}" method="${handling.method}"${managed}${controlsAttr}>`
-        + getQueryFields + body
-        + (handling.kind === 'cloud' ? '<div hidden aria-hidden="true"><label>Leave empty<input name="_pc_trap" tabindex="-1" autocomplete="off"></label></div>' : '')
-        + `<button type="submit" class="pagecraft-form-button">${esc(p.submit || 'Send')}</button>`
+      return `<form ${at()} ${cx(classes)} aria-label="${esc(fp.aria || 'Form')}" action="${esc(act)}" method="${handling.method}"${managed}${controlsAttr}${shapeAttr}>`
+        + getQueryFields + inside
         + `</form>`
         + (handling.kind === 'cloud' && !o.edit ? `<script>(function(f){var ns='__pagecraftFormRequests',a=f.getAttribute('action')||'',n=0,forms=document.forms,x;for(x=0;x<forms.length;x++){if(forms[x]===f)break;if((forms[x].getAttribute('action')||'')===a)n++}var k=a+'#'+n,valid=/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/;function uuid(){var c=window.crypto,b=new Uint8Array(16),j;if(c&&typeof c.randomUUID==='function')try{return c.randomUUID()}catch(e){}if(c&&typeof c.getRandomValues==='function')try{c.getRandomValues(b)}catch(e){for(j=0;j<16;j++)b[j]=Math.random()*256}else for(j=0;j<16;j++)b[j]=Math.random()*256;b[6]=(b[6]&15)|64;b[8]=(b[8]&63)|128;var h=Array.from(b,function(v){return v.toString(16).padStart(2,'0')}).join('');return h.slice(0,8)+'-'+h.slice(8,12)+'-'+h.slice(12,16)+'-'+h.slice(16,20)+'-'+h.slice(20)}function objectState(){var s=history.state;return s&&typeof s==='object'&&!Array.isArray(s)?s:null}function remember(v){var current=history.state;if(current!==null&&(!current||typeof current!=='object'||Array.isArray(current)))return;var next=Object.assign({},current||{}),prior=next[ns],requests=prior&&typeof prior==='object'&&!Array.isArray(prior)?Object.assign({},prior):{};requests[k]=v;next[ns]=requests;try{history.replaceState(next,'')}catch(e){}}var state=objectState(),requests=state&&state[ns]&&typeof state[ns]==='object'&&!Array.isArray(state[ns])?state[ns]:null,stored=requests&&requests[k],token=typeof stored==='string'&&valid.test(stored)?stored:uuid(),i=document.createElement('input');i.type='hidden';i.name='_pc_request';i.value=token;f.appendChild(i);if(stored!==token)remember(token);f.addEventListener('input',function(){i.value=uuid();remember(i.value)});window.addEventListener('pageshow',function(){var b=f.querySelector('button[type=submit]');if(b)b.disabled=false});f.addEventListener('submit',function(){setTimeout(function(){var b=f.querySelector('button[type=submit]');if(b)b.disabled=true},0)})})(document.currentScript.previousElementSibling)</script>` : '');
     }
@@ -10676,9 +12665,780 @@ function renderNode(n: PcNode, o: RenderOpts & { formRouting?: FormRoutingInspec
         return `<figure class="pagecraft-gallery-item">${frame}`
           + `${p.captions && it.caption ? `<figcaption class="pagecraft-gallery-caption">${esc(it.caption)}</figcaption>` : ''}</figure>`;
       }).join('');
-      const ratio = cssRatio(p.ratio);
-      return `<div ${at()} ${cx('pagecraft-gallery' + (ratio ? ' pagecraft-gallery-fixed' : ''))}${p.lightbox ? ' data-lightbox' : ''}`
+      const isMasonry = WIDGET_MOTION && p.galleryLayout === 'masonry';
+      const ratio = isMasonry ? '' : cssRatio(p.ratio);
+      return `<div ${at()} ${cx('pagecraft-gallery' + (isMasonry ? ' pagecraft-gallery-masonry' : (ratio ? ' pagecraft-gallery-fixed' : '')))}${p.lightbox ? ' data-lightbox' : ''}`
         + `${ratio ? ` style="--g-ratio:${esc(ratio)};--g-fit:${p.fit === 'contain' ? 'contain' : 'cover'}"` : ` style="--g-fit:${p.fit === 'contain' ? 'contain' : 'cover'}"`}>${tiles}</div>`;
+    }
+    case 'audio': {
+      const source = audioSrc(p);
+      const hasSrc = source.kind === 'valid';
+      const title = String(p.title == null ? '' : p.title).trim();
+      const subtitle = String(p.subtitle == null ? '' : p.subtitle).trim();
+      const artwork = String(p.artwork == null ? '' : p.artwork).trim();
+      const compact = p.controls === 0;
+      const playIcon = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><path d="M4.5 3.2v9.6l8-4.8z"/></svg>';
+      const pauseIcon = '<svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><rect x="3.5" y="3" width="3.2" height="10" rx=".8"/><rect x="9.3" y="3" width="3.2" height="10" rx=".8"/></svg>';
+      const artHtml = artwork ? `<img class="pagecraft-audio-art" src="${esc(artwork)}" alt="" loading="lazy" decoding="async">` : '';
+      const headHtml = (title || subtitle)
+        ? `<div class="pagecraft-audio-head">${title ? `<div class="pagecraft-audio-title">${esc(title)}</div>` : ''}${subtitle ? `<div class="pagecraft-audio-sub">${esc(subtitle)}</div>` : ''}</div>`
+        : '';
+      const dis = hasSrc ? '' : ' disabled';
+      const toggleLabel = title ? `Play ${title}` : 'Play audio';
+      const audioEl = hasSrc
+        ? `<audio class="pagecraft-audio-native" preload="metadata" src="${esc(source.url)}"${p.loop ? ' loop' : ''}${p.autoplay && !o.edit ? ' autoplay' : ''} controls></audio>`
+        : '';
+      return `<div ${at()} ${cx('pagecraft-audio')} data-audio${o.edit ? ' data-audio-edit' : ''}${compact ? ' data-audio-compact' : ''}${title ? ` data-audio-title="${esc(title)}"` : ''}>`
+        + artHtml
+        + `<div class="pagecraft-audio-main">${headHtml}`
+        + `<div class="pagecraft-audio-bar">`
+        + `<button type="button" class="pagecraft-audio-btn" data-audio-toggle aria-label="${esc(toggleLabel)}" aria-pressed="false"${dis}>`
+        + `<span class="pagecraft-audio-ic-play" aria-hidden="true">${playIcon}</span>`
+        + `<span class="pagecraft-audio-ic-pause" aria-hidden="true">${pauseIcon}</span></button>`
+        + `<div class="pagecraft-audio-track"><input type="range" class="pagecraft-audio-range" data-audio-seek min="0" max="100" value="0" aria-label="Seek audio position"${dis}>`
+        + `<div class="pagecraft-audio-times"><span class="pagecraft-audio-cur" data-audio-cur>0:00</span><span class="pagecraft-audio-dur" data-audio-dur>0:00</span></div></div>`
+        + `<button type="button" class="pagecraft-audio-rate" data-audio-rate aria-label="Playback speed: 1x"${dis}>1x</button>`
+        + `</div>${audioEl}</div></div>`;
+    }
+    case 'countdown': {
+      const target = String(p.target == null ? '' : p.target).trim();
+      const done = String(p.done == null || p.done === '' ? 'Event started' : p.done);
+      const showSec = p.showSeconds !== 0;
+      const parts = countdownParts(target);
+      const isDone = parts.done && !o.edit;
+      const unit = (k: string, val: string, lbl: string) =>
+        `<div class="pagecraft-countdown-unit"><span class="pagecraft-countdown-val" data-cd-unit="${k}">${esc(val)}</span>`
+        + `<span class="pagecraft-countdown-lbl">${esc(lbl)}</span></div>`;
+      const cls = 'pagecraft-countdown' + ((p.display ?? p.layout) === 'inline' ? ' pagecraft-countdown-inline' : '');
+      return `<div ${at()} ${cx(cls)} data-countdown="${esc(target)}" data-cd-done="${esc(done)}" role="timer" aria-live="off">`
+        + `<div class="pagecraft-countdown-grid" data-cd-grid${isDone ? ' hidden' : ''}>`
+        + unit('d', parts.d, String(p.lblDays || 'Days'))
+        + unit('h', parts.h, String(p.lblHours || 'Hours'))
+        + unit('m', parts.m, String(p.lblMins || 'Mins'))
+        + (showSec ? unit('s', parts.s, String(p.lblSecs || 'Secs')) : '')
+        + `</div>`
+        + `<div class="pagecraft-countdown-done" data-cd-ended${isDone ? '' : ' hidden'}>${esc(done)}</div>`
+        + `</div>`;
+    }
+    case 'marquee': {
+      const dir = p.dir === 'right' ? 'right' : 'left';
+      const pause = p.pause === 0 ? '0' : '1';
+      const fade = p.fade !== 0;
+      const speedRaw = String(p.speed || '').trim();
+      const speed = /^\d+(?:\.\d+)?(?:ms|s)$/i.test(speedRaw) ? speedRaw : '28s';
+      const gapRaw = String(p.gap || '').trim();
+      const gap = /^\d+(?:\.\d+)?(?:px|rem|em|vw|%)$/i.test(gapRaw) ? gapRaw : '';
+      const styleBits = [`--mq-speed:${speed}`, ...(gap && !styleSeen(n, '--mq-gap') ? [`--mq-gap:${gap}`] : [])];
+      const cls = 'pagecraft-marquee' + (fade ? ' pagecraft-marquee-fade' : '');
+      if (!kids) {
+        return o.edit
+          ? `<div ${at()} ${cx(cls)} data-marquee-edit data-marquee-dir="${dir}" data-marquee-pause="${pause}" style="${esc(styleBits.join(';'))}"><div class="s-empty">${svg('plus', 12)} Drop logos, badges, or cards here</div></div>`
+          : '';
+      }
+      if (o.edit) {
+        return `<div ${at()} ${cx(cls)} data-marquee-edit data-marquee-dir="${dir}" data-marquee-pause="${pause}" style="${esc(styleBits.join(';'))}"><div class="pagecraft-marquee-track">${kids}</div></div>`;
+      }
+      return `<div ${at()} ${cx(cls)} data-marquee data-marquee-dir="${dir}" data-marquee-pause="${pause}" style="${esc(styleBits.join(';'))}">`
+        + `<div class="pagecraft-marquee-track">${kids}</div>`
+        + `<div class="pagecraft-marquee-track pagecraft-marquee-dup" aria-hidden="true">${stripDuplicateIds(kids)}</div>`
+        + `</div>`;
+    }
+    case 'filter': {
+      const group = String(p.group == null || p.group === '' ? 'default' : p.group).trim() || 'default';
+      const allLabel = String(p.all == null || p.all === '' ? 'All' : p.all);
+      const align = p.align === 'center' ? 'center' : p.align === 'end' ? 'flex-end' : 'flex-start';
+      const tags = collectFilterTags(n);
+      const barBtns = [
+        `<button type="button" class="pagecraft-filter-btn is-active" role="tab" aria-selected="true" tabindex="0" data-filter-btn data-filter-tag="*">${esc(allLabel)}</button>`,
+        ...tags.map(tag => `<button type="button" class="pagecraft-filter-btn" role="tab" aria-selected="false" tabindex="-1" data-filter-btn data-filter-tag="${esc(tag)}">${esc(tag)}</button>`)
+      ].join('');
+      const inner = kids || (o.edit ? `<div class="s-empty">${svg('plus', 12)} Drop Boxes or cards here and set Filter tags</div>` : '');
+      return `<div ${at()} ${cx('pagecraft-filter')} data-filter-group="${esc(group)}">`
+        + `<div class="pagecraft-filter-bar" role="tablist" aria-label="Filter items" style="justify-content:${align}">${barBtns}</div>`
+        + `<div class="pagecraft-filter-grid">${inner}</div>`
+        + `<p class="pagecraft-filter-empty" data-filter-empty role="status" hidden>No matching items.</p>`
+        + `</div>`;
+    }
+    case 'compare': {
+      const posNum = parseFloat(String(p.position ?? '50'));
+      const pos = Number.isFinite(posNum) ? Math.max(0, Math.min(100, posNum)) : 50;
+      const ratio = cssRatio(p.ratio) || '16 / 9';
+      const beforeSrc = esc(String(p.beforeSrc || PH));
+      const afterSrc = esc(String(p.afterSrc || PH));
+      const beforeAlt = esc(String(p.beforeAlt ?? 'Before comparison view'));
+      const afterAlt = esc(String(p.afterAlt ?? 'After comparison view'));
+      const showLabels = p.labels !== 0 && p.labels !== false;
+      const beforeLabel = showLabels ? String(p.beforeLabel ?? '').trim() : '';
+      const afterLabel = showLabels ? String(p.afterLabel ?? '').trim() : '';
+      const lz = !o.edit ? ' loading="lazy" decoding="async"' : '';
+      const knobSvg = '<svg width="16" height="10" viewBox="0 0 16 10" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 1 1 5l4 4M11 1l4 4-4 4"/></svg>';
+      return `<div ${at()} ${cx('pagecraft-compare')} data-compare${o.edit ? ' data-compare-edit' : ''} style="--cmp-pos:${pos}%;--cmp-ratio:${esc(ratio)}">`
+        + `<img class="pagecraft-compare-img pagecraft-compare-after" src="${afterSrc}" alt="${afterAlt}"${lz} draggable="false">`
+        + `<img class="pagecraft-compare-img pagecraft-compare-before" src="${beforeSrc}" alt="${beforeAlt}"${lz} draggable="false">`
+        + (beforeLabel ? `<span class="pagecraft-compare-tag" data-side="before"${pos < 30 ? ' data-off="1"' : ''}>${esc(beforeLabel)}</span>` : '')
+        + (afterLabel ? `<span class="pagecraft-compare-tag" data-side="after"${pos > 70 ? ' data-off="1"' : ''}>${esc(afterLabel)}</span>` : '')
+        + `<svg class="pagecraft-compare-line" aria-hidden="true"><path d=""/></svg>`
+        + `<div class="pagecraft-compare-handle" aria-hidden="true"><span class="pagecraft-compare-knob">${knobSvg}</span></div>`
+        + `<input type="range" class="pagecraft-compare-range" data-compare-range min="0" max="100" value="${pos}" aria-label="Comparison split percentage" aria-valuetext="${Math.round(pos)}%">`
+        + `</div>`;
+    }
+    case 'timeline': {
+      const items = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean);
+      if (!items.length) return o.edit
+        ? `<div ${at()} ${cx('pagecraft-timeline')}><div class="s-empty">${svg('plus', 12)} Add milestones in the panel</div></div>` : '';
+      const orient = p.orientation === 'horizontal' ? 'horizontal' : 'vertical';
+      const marker = p.marker === 'dots' ? 'dots' : 'numbers';
+      const rows = items.map(it => {
+        const tag = String(it.tag || '').trim();
+        const title = String(it.title || '').trim();
+        const detail = String(it.detail || '').trim();
+        return `<li class="pagecraft-timeline-item">`
+          + `<span class="pagecraft-timeline-mark" aria-hidden="true"></span>`
+          + `<div class="pagecraft-timeline-card">`
+          + (tag ? `<span class="pagecraft-timeline-tag">${esc(tag)}</span>` : '')
+          + (title ? `<h3 class="pagecraft-timeline-title">${esc(title)}</h3>` : '')
+          + (detail ? `<p class="pagecraft-timeline-detail">${esc(detail)}</p>` : '')
+          + `</div></li>`;
+      }).join('');
+      return `<ol ${at()} ${cx('pagecraft-timeline')} data-orientation="${orient}" data-marker="${marker}">${rows}</ol>`;
+    }
+    case 'progress': {
+      const items = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean);
+      if (!items.length) return o.edit
+        ? `<div ${at()} ${cx('pagecraft-progress')}><div class="s-empty">${svg('plus', 12)} Add progress metrics in the panel</div></div>` : '';
+      const showVal = p.showValue !== 0;
+      const rounded = p.rounded === 0 ? '0' : '1';
+      const baseId = domId();
+      const bars = items.map((it, i) => {
+        const rawVal = parseFloat(String(it.value ?? '0'));
+        const val = Number.isFinite(rawVal) ? Math.max(0, Math.min(100, rawVal)) : 0;
+        const unit = String(it.unit ?? '%');
+        const lbl = String(it.label || `Metric ${i + 1}`);
+        const pid = `${baseId}-p-${i}`;
+        return `<div class="pagecraft-progress-item">`
+          + `<div class="pagecraft-progress-head"><label class="pagecraft-progress-label" for="${pid}">${esc(lbl)}</label>`
+          + (showVal ? `<span class="pagecraft-progress-val">${esc(String(val))}${esc(unit)}</span>` : '')
+          + `</div>`
+          + `<progress id="${pid}" class="pagecraft-progress-bar" value="${val}" max="100"></progress>`
+          + `</div>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-progress')} data-rounded="${rounded}">${bars}</div>`;
+    }
+    case 'hotspot': {
+      const src = esc(String(p.src || PH));
+      const alt = esc(String(p.alt || 'Interactive diagram'));
+      const ratio = cssRatio(p.ratio);
+      const lz = !o.edit ? ' loading="lazy" decoding="async"' : '';
+      const dim = (p.w && p.h) ? ` width="${parseInt(String(p.w), 10)}" height="${parseInt(String(p.h), 10)}"` : '';
+      const items = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean);
+      const baseId = domId();
+      const pins = items.map((it, i) => {
+        const xNum = parseFloat(String(it.x ?? '50'));
+        const yNum = parseFloat(String(it.y ?? '50'));
+        const x = Number.isFinite(xNum) ? Math.max(0, Math.min(100, xNum)) : 50;
+        const y = Number.isFinite(yNum) ? Math.max(0, Math.min(100, yNum)) : 50;
+        const badge = String(it.label || String(i + 1));
+        const title = String(it.title || `Detail ${i + 1}`);
+        const detail = String(it.detail || '');
+        const hid = `${baseId}-hs-${i}`;
+        return `<button type="button" class="pagecraft-hotspot-pin" style="left:${x}%;top:${y}%" popovertarget="${hid}" popovertargetaction="toggle" aria-controls="${hid}" aria-expanded="false" aria-label="${esc(title)}"><span>${esc(badge)}</span></button>`
+          + `<div id="${hid}" class="pagecraft-hotspot-card" popover="auto">`
+          + `<div class="pagecraft-hotspot-card-head"><strong>${esc(title)}</strong>`
+          + `<button type="button" class="pagecraft-hotspot-close" popovertarget="${hid}" popovertargetaction="hide" aria-label="Close">×</button></div>`
+          + (detail ? `<p class="pagecraft-hotspot-card-body">${esc(detail)}</p>` : '')
+          + `</div>`;
+      }).join('');
+      const stageAttr = ratio ? ` data-fixed-ratio="1" style="aspect-ratio:${esc(ratio)}"` : '';
+      return `<div ${at()} ${cx('pagecraft-hotspot')} data-hotspot${o.edit ? ' data-hotspot-edit' : ''}>`
+        + `<div class="pagecraft-hotspot-stage"${stageAttr}>`
+        + `<img class="pagecraft-hotspot-img" src="${src}" alt="${alt}"${dim}${lz}>`
+        + pins + `</div></div>`;
+    }
+    case 'strips': {
+      const items = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean);
+      const trigger = p.trigger === 'hover' ? 'hover' : 'click';
+      const captions = (p.captions === 0 || p.captions === false) ? 'none' : 'overlay';
+      const clampPct = (v: unknown, def: number) => {
+        if (v === undefined || v === null || v === '') return def;
+        const n = Number(v);
+        return Number.isFinite(n) ? Math.min(100, Math.max(0, Math.round(n))) : def;
+      };
+      const open = clampPct(p.open, 50);
+      const reach = clampPct(p.reach, 35);
+      const bounce = clampPct(p.bounce, 10);
+      const strips = items.map((it, i) => {
+        const src = esc(String(it.src || PH));
+        const alt = esc(String(it.alt || it.title || `Panel ${i + 1}`));
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        const title = String(it.title || `Panel ${i + 1}`);
+        const detail = String(it.detail || '');
+        const tag = String(it.tag || '');
+        const expanded = trigger === 'hover' ? 'false' : (i === 0 ? 'true' : 'false');
+        const ariaLabel = captions === 'none' ? ` aria-label="${alt}"` : '';
+        const overlay = captions === 'none'
+          ? ''
+          : `<span class="pagecraft-strip-scrim" aria-hidden="true"></span>`
+            + `<span class="pagecraft-strip-rail" aria-hidden="true">${esc(title)}</span>`
+            + `<span class="pagecraft-strip-body">`
+            + `<span class="pagecraft-strip-title">${esc(title)}</span>`
+            + (detail ? `<span class="pagecraft-strip-detail">${esc(detail)}</span>` : '')
+            + (tag ? `<span class="pagecraft-strip-tag">${esc(tag)}</span>` : '')
+            + `</span>`;
+        return `<button type="button" class="pagecraft-strip" aria-expanded="${expanded}"${ariaLabel}>`
+          + `<img class="pagecraft-strip-img" src="${src}" alt="${captions === 'none' ? '' : alt}"${dim} decoding="async" draggable="false">`
+          + overlay
+          + `</button>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-strips')} data-strips data-trigger="${trigger}" data-captions="${captions}" data-open="${open}" data-reach="${reach}" data-bounce="${bounce}"${o.edit ? ' data-strips-edit' : ''}>${strips}</div>`;
+    }
+    case 'switcher': {
+      const layout = p.stageLayout === 'tabs' ? 'tabs' : 'rail';
+      const ratio = cssRatio(p.ratio);
+      const ratioStyle = ratio ? ` style="--sw-ratio:${esc(ratio)}"` : '';
+      const items = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean);
+      const baseId = domId();
+      const tabButtons = items.map((it, i) => {
+        const label = String(it.label || it.title || `Stage ${i + 1}`);
+        const meta = String(it.meta || '');
+        const detail = String(it.detail || '');
+        const tid = `${baseId}-sw-t-${i}`;
+        const pid = `${baseId}-sw-p-${i}`;
+        return `<button type="button" role="tab" class="pagecraft-switcher-tab" id="${tid}" aria-selected="${i === 0 ? 'true' : 'false'}" tabindex="${i === 0 ? '0' : '-1'}" aria-controls="${pid}">`
+          + `<span class="pagecraft-switcher-tab-title">${esc(label)}</span>`
+          + (meta ? `<span class="pagecraft-switcher-tab-meta">${esc(meta)}</span>` : '')
+          + (detail ? `<span class="pagecraft-switcher-tab-detail">${esc(detail)}</span>` : '')
+          + `</button>`;
+      }).join('');
+      const panels = items.map((it, i) => {
+        const src = esc(String(it.src || PH));
+        const alt = esc(String(it.alt || it.title || it.label || `Stage ${i + 1}`));
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        const pos = typeof it.pos === 'string' && /^[a-zA-Z0-9.% -]{1,32}$/.test(it.pos.trim()) ? it.pos.trim() : '';
+        const posStyle = pos ? ` style="object-position:${esc(pos)}"` : '';
+        const title = String(it.title || it.label || `Stage ${i + 1}`);
+        const detail = String(it.detail || '');
+        const tid = `${baseId}-sw-t-${i}`;
+        const pid = `${baseId}-sw-p-${i}`;
+        return `<figure role="tabpanel" class="pagecraft-switcher-panel" id="${pid}" aria-labelledby="${tid}" data-active="${i === 0 ? '1' : '0'}" aria-hidden="${i === 0 ? 'false' : 'true'}">`
+          + `<img class="pagecraft-switcher-img" src="${src}" alt="${alt}"${dim}${posStyle} decoding="async">`
+          + `<figcaption class="pagecraft-switcher-cap">`
+          + `<span class="pagecraft-switcher-cap-title">${esc(title)}</span>`
+          + (detail ? `<p class="pagecraft-switcher-cap-text">${esc(detail)}</p>` : '')
+          + `</figcaption></figure>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-switcher')} data-switcher data-layout="${esc(layout)}"${o.edit ? ' data-switcher-edit' : ''}${ratioStyle}>`
+        + `<div class="pagecraft-switcher-list" role="tablist">${tabButtons}</div>`
+        + `<div class="pagecraft-switcher-stage">${panels}</div>`
+        + `</div>`;
+    }
+    case 'exhibit': {
+      const ratio = cssRatio(p.previewRatio);
+      const ratioStyle = ratio ? ` style="--ex-ratio:${esc(ratio)}"` : '';
+      const items = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean);
+      const arrowSvg = '<svg class="pagecraft-exhibit-arrow" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="M4.5 11.5l7-7M5.5 4.5h6v6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+      const listRows = items.map((it, i) => {
+        const src = esc(String(it.src || PH));
+        const alt = esc(String(it.alt || it.title || `Entry ${i + 1}`));
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        const title = String(it.title || `Entry ${i + 1}`);
+        const loc = String(it.location || '');
+        const scope = String(it.scope || '');
+        const year = String(it.year || '');
+        const rawHref = safeUrl(String(it.href || '').trim());
+        const href = rawHref && !o.edit ? pageHref(rawHref, o) : '';
+        const inner = `<span class="pagecraft-exhibit-thumb"><img class="pagecraft-exhibit-thumb-img" src="${src}" alt="${alt}"${dim} decoding="async"></span>`
+          + `<span class="pagecraft-exhibit-main"><span class="pagecraft-exhibit-title">${esc(title)}</span>`
+          + (loc ? `<span class="pagecraft-exhibit-loc">${esc(loc)}</span>` : '')
+          + `</span>`
+          + (scope ? `<span class="pagecraft-exhibit-scope">${esc(scope)}</span>` : '<span></span>')
+          + (year ? `<span class="pagecraft-exhibit-year">${esc(year)}</span>` : '<span></span>')
+          + arrowSvg;
+        const rowEl = href
+          ? `<a class="pagecraft-exhibit-row" href="${esc(href)}" data-exhibit-idx="${i}">${inner}</a>`
+          : `<div class="pagecraft-exhibit-row" data-exhibit-idx="${i}">${inner}</div>`;
+        return `<li class="pagecraft-exhibit-item">${rowEl}</li>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-exhibit')} data-exhibit${o.edit ? ' data-exhibit-edit' : ''}${ratioStyle}>`
+        + `<ol class="pagecraft-exhibit-list">${listRows}</ol>`
+        + `<div class="pagecraft-exhibit-float" data-open="0" aria-hidden="true"></div>`
+        + `</div>`;
+    }
+    case 'scrolly': {
+      const ratio = cssRatio(p.stickyRatio);
+      const ratioStyle = ratio ? ` style="--sc-ratio:${esc(ratio)}"` : '';
+      const items = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean);
+      const steps = items.map((it, i) => {
+        const title = String(it.title || `Step ${i + 1}`);
+        const detail = String(it.detail || '');
+        const fact = String(it.fact || '');
+        return `<li class="pagecraft-scrolly-step" data-scrolly-step="${i}" data-active="${i === 0 ? '1' : '0'}" tabindex="0">`
+          + `<div class="pagecraft-scrolly-card">`
+          + `<h3 class="pagecraft-scrolly-title">${esc(title)}</h3>`
+          + (detail ? `<p class="pagecraft-scrolly-detail">${esc(detail)}</p>` : '')
+          + (fact ? `<span class="pagecraft-scrolly-fact">${esc(fact)}</span>` : '')
+          + `</div></li>`;
+      }).join('');
+      const plates = items.map((it, i) => {
+        const src = esc(String(it.src || PH));
+        const alt = esc(String(it.alt || it.title || `Step ${i + 1}`));
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        const fact = String(it.fact || it.title || '');
+        return `<figure class="pagecraft-scrolly-plate" data-scrolly-plate="${i}" data-active="${i === 0 ? '1' : '0'}" aria-hidden="${i === 0 ? 'false' : 'true'}">`
+          + `<img class="pagecraft-scrolly-img" src="${src}" alt="${alt}"${dim} decoding="async">`
+          + (fact ? `<figcaption class="pagecraft-scrolly-cap">${esc(fact)}</figcaption>` : '')
+          + `</figure>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-scrolly')} data-scrolly${o.edit ? ' data-scrolly-edit' : ''}${ratioStyle}>`
+        + `<ol class="pagecraft-scrolly-steps">${steps}</ol>`
+        + `<div class="pagecraft-scrolly-stage"><div class="pagecraft-scrolly-frame">${plates}</div></div>`
+        + `</div>`;
+    }
+    case 'clocks': {
+      const items = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean);
+      const h12 = Number(p.hour12) === 1;
+      const num = (v: unknown, d: number) => { const n = parseFloat(String(v ?? '')); return Number.isFinite(n) ? Math.min(24, Math.max(0, n)) : d; };
+      const opens = num(p.opens, 9), closes = num(p.closes, 18);
+      const openLabel = String(p.openLabel || 'Office open'), closedLabel = String(p.closedLabel || 'After hours');
+      const cards = items.map((it, i) => {
+        const city = String(it.city || `Office ${i + 1}`);
+        const tz = String(it.tz || 'UTC');
+        /* The runtime fills the time in. Writing it here would make every build of an unchanged page differ. */
+        const addr = String(it.address || '');
+        const phone = String(it.phone || '');
+        const tel = phone.replace(/[^+\d]/g, '');
+        const rawHref = safeUrl(String(it.href || '').trim());
+        const link = rawHref && !o.edit ? pageHref(rawHref, o) : '';
+        const linkLabel = String(it.linkLabel || 'Directions');
+        const rawSrc = String(it.src || '').trim();
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        const media = rawSrc ? `<div class="pagecraft-clocks-media"><img class="pagecraft-clocks-img" src="${esc(rawSrc)}" alt="${esc(String(it.alt || city))}"${dim} decoding="async"></div>` : '';
+        const telEl = phone && !o.edit ? `<a class="pagecraft-clocks-link" href="tel:${esc(tel)}">${esc(phone)}</a>` : (phone ? `<span class="pagecraft-clocks-link">${esc(phone)}</span>` : '');
+        const links = telEl
+          + (link ? `<a class="pagecraft-clocks-link" href="${esc(link)}"${/^https?:/i.test(link) ? ' target="_blank" rel="noopener"' : ''}>${esc(linkLabel)}</a>` : '');
+        return `<li class="pagecraft-clocks-card" data-tz="${esc(tz)}">`
+          + media
+          + `<div class="pagecraft-clocks-top"><span class="pagecraft-clocks-city">${esc(city)}</span>`
+          + `<time class="pagecraft-clocks-time" data-clocks-time>--:--</time></div>`
+          + `<span class="pagecraft-clocks-state" data-clocks-state data-open="0" hidden>${esc(closedLabel)}</span>`
+          + (addr ? `<address class="pagecraft-clocks-addr">${esc(addr).replace(/\n/g, '<br>')}</address>` : '')
+          + (links ? `<div class="pagecraft-clocks-links">${links}</div>` : '')
+          + `</li>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-clocks')} data-clocks data-hour12="${h12 ? '1' : '0'}" data-opens="${opens}" data-closes="${closes}" data-open-label="${esc(openLabel)}" data-closed-label="${esc(closedLabel)}">`
+        + `<ul class="pagecraft-clocks-list">${cards}</ul>`
+        + `</div>`;
+    }
+    case 'roster': {
+      const ratio = cssRatio(p.portraitRatio);
+      const ratioStyle = ratio ? ` style="--rs-ratio:${esc(ratio)}"` : '';
+      const items = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean);
+      const baseId = domId();
+      const label = (value: unknown, legacy: string) => { const text = value === undefined ? legacy : String(value || '').trim(); return text ? `<strong>${esc(text)}:</strong> ` : ''; };
+      const initialsOf = (nm: string) => nm.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0]?.toUpperCase() || '').join('') || 'P';
+      const panels = items.map((it, i) => {
+        const name = String(it.name || `Partner ${i + 1}`);
+        const role = String(it.role || '');
+        const seat = String(it.seat || '');
+        const cred = String(it.credential || '');
+        const quote = String(it.quote || '');
+        const src = esc(String(it.src || PH));
+        const alt = esc(String(it.alt || name));
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        const rawHref = safeUrl(String(it.href || '').trim());
+        const link = rawHref && !o.edit ? pageHref(rawHref, o) : '';
+        const linkLabel = String(it.linkLabel || 'Schedule consultation');
+        const metaRow = (seat || cred)
+          ? `<div class="pagecraft-roster-meta">${seat ? `<span>${label(p.seatLabel, 'Chambers')}${esc(seat)}</span>` : ''}${cred ? `<span>${label(p.credLabel, 'Bar')}${esc(cred)}</span>` : ''}</div>`
+          : '';
+        return `<article class="pagecraft-roster-panel" id="${baseId}-panel-${i}" role="tabpanel" aria-labelledby="${baseId}-tab-${i}" data-roster-panel="${i}" data-active="${i === 0 ? '1' : '0'}" aria-hidden="${i === 0 ? 'false' : 'true'}">`
+          + `<div class="pagecraft-roster-media"><img class="pagecraft-roster-img" src="${src}" alt="${alt}"${dim} decoding="async"></div>`
+          + `<div class="pagecraft-roster-body"><div class="pagecraft-roster-head"><h3 class="pagecraft-roster-name">${esc(name)}</h3>`
+          + (role ? `<p class="pagecraft-roster-role">${esc(role)}</p>` : '')
+          + metaRow + `</div>`
+          + (quote ? `<blockquote class="pagecraft-roster-quote">${esc(quote)}</blockquote>` : '')
+          + (link ? `<a class="pagecraft-roster-cta" href="${esc(link)}">${esc(linkLabel)} →</a>` : '')
+          + `</div></article>`;
+      }).join('');
+      const tabs = items.map((it, i) => {
+        const name = String(it.name || `Partner ${i + 1}`);
+        const seat = String(it.seat || it.credential || '');
+        return `<button type="button" class="pagecraft-roster-tab" id="${baseId}-tab-${i}" role="tab" aria-controls="${baseId}-panel-${i}" aria-selected="${i === 0 ? 'true' : 'false'}" tabindex="${i === 0 ? '0' : '-1'}" data-roster-tab="${i}">`
+          + `<span class="pagecraft-roster-avatar" aria-hidden="true">${esc(initialsOf(name))}</span>`
+          + `<span class="pagecraft-roster-tmeta"><span class="pagecraft-roster-tname">${esc(name)}</span>`
+          + (seat ? `<span class="pagecraft-roster-tseat">${esc(seat)}</span>` : '')
+          + `</span></button>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-roster')} data-roster${ratioStyle}>`
+        + `<div class="pagecraft-roster-stage">${panels}</div>`
+        + `<div class="pagecraft-roster-strip" role="tablist" aria-label="Team spotlight">${tabs}</div>`
+        + `</div>`;
+    }
+    case 'tiers': {
+      const defCur = ['usd', 'eur', 'gbp'].includes(String(p.defaultCurrency)) ? String(p.defaultCurrency) : 'usd';
+      /* A currency is offered only when every tier has a price in it; otherwise its button
+         would leave another currency's number on the card. */
+      const tierRows = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean);
+      const offered = ([
+        ['usd', String(p.usdLabel || 'USD $'), 'priceUsd'],
+        ['eur', String(p.eurLabel || 'EUR €'), 'priceEur'],
+        ['gbp', String(p.gbpLabel || 'GBP £'), 'priceGbp']
+      ] as const).filter(([code, , key]) => code === defCur || (tierRows.length > 0 && tierRows.every(row => String(row[key] || '').trim())));
+      const curBtns = offered.map(([code, lbl]) =>
+        `<button type="button" class="pagecraft-tiers-cur" data-tiers-cur="${code}" aria-pressed="${code === defCur ? 'true' : 'false'}">${esc(lbl)}</button>`
+      ).join('');
+      const items = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean);
+      const cards = items.map((it, i) => {
+        const tName = String(it.tierName || `Tier ${i + 1}`);
+        const badge = String(it.badge || '').trim();
+        const usd = String(it.priceUsd || '$0');
+        const eur = String(it.priceEur || '');
+        const gbp = String(it.priceGbp || '');
+        const initPrice = (defCur === 'eur' ? eur : defCur === 'gbp' ? gbp : usd) || usd;
+        const period = String(it.period || '');
+        const summary = String(it.summary || '');
+        const feats = String(it.features || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        const featHtml = feats.length
+          ? `<ul class="pagecraft-tiers-feats">${feats.map(f => `<li class="pagecraft-tiers-feat"><span class="pagecraft-tiers-check" aria-hidden="true">✓</span><span>${esc(f)}</span></li>`).join('')}</ul>`
+          : '';
+        const ctaText = String(it.ctaText || 'Select tier');
+        const rawHref = safeUrl(String(it.href || '').trim());
+        const link = rawHref && !o.edit ? pageHref(rawHref, o) : '';
+        const featured = Number(it.featured) === 1 ? '1' : '0';
+        return `<article class="pagecraft-tiers-card" data-featured="${featured}">`
+          + `<div class="pagecraft-tiers-top"><h3 class="pagecraft-tiers-name">${esc(tName)}</h3>`
+          + (badge ? `<span class="pagecraft-tiers-badge">${esc(badge)}</span>` : '')
+          + `</div>`
+          + (summary ? `<p class="pagecraft-tiers-sum">${esc(summary)}</p>` : '')
+          + `<div class="pagecraft-tiers-price-row"><span class="pagecraft-tiers-price" data-usd="${esc(usd)}" data-eur="${esc(eur)}" data-gbp="${esc(gbp)}">${esc(initPrice)}</span>`
+          + (period ? `<span class="pagecraft-tiers-period">${esc(period)}</span>` : '')
+          + `</div>`
+          + featHtml
+          + (link ? `<a class="pagecraft-tiers-btn" href="${esc(link)}">${esc(ctaText)}</a>` : o.edit ? `<span class="pagecraft-tiers-btn">${esc(ctaText)}</span>` : '')
+          + `</article>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-tiers')} data-tiers data-active-cur="${esc(defCur)}">`
+        + (offered.length > 1 ? `<div class="pagecraft-tiers-bar" role="group" aria-label="Billing currency"><span class="pagecraft-tiers-cur-lbl">Currency</span>${curBtns}</div>` : '')
+        + `<div class="pagecraft-tiers-grid">${cards}</div>`
+        + `</div>`;
+    }
+    case 'qapills': {
+      const left = String(p.pillAlign) === 'start';
+      const alignStyle = left ? ' style="--qp-align:flex-start;--qp-panel-align:flex-start;--qp-text-align:left"' : '';
+      const items = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean);
+      const baseId = domId();
+      const pills = items.map((it, i) => {
+        const q = String(it.q || `Question ${i + 1}`);
+        return `<button type="button" class="pagecraft-qapills-pill" id="${baseId}-pill-${i}" role="tab" aria-controls="${baseId}-ans-${i}" aria-selected="${i === 0 ? 'true' : 'false'}" tabindex="${i === 0 ? '0' : '-1'}" data-qa-idx="${i}">${esc(q)}</button>`;
+      }).join('');
+      const panels = items.map((it, i) => {
+        const q = String(it.q || `Question ${i + 1}`);
+        const a = String(it.a || '');
+        const note = String(it.note || '');
+        const rawHref = safeUrl(String(it.href || '').trim());
+        const link = rawHref && !o.edit ? pageHref(rawHref, o) : '';
+        const linkLabel = String(it.linkLabel || 'Learn more');
+        return `<div class="pagecraft-qapills-panel" id="${baseId}-ans-${i}" role="tabpanel" aria-labelledby="${baseId}-pill-${i}" data-qa-panel="${i}"${i === 0 ? '' : ' hidden'}>`
+          + `<h3 class="pagecraft-qapills-q">${esc(q)}</h3>`
+          + (a ? `<p class="pagecraft-qapills-a">${esc(a)}</p>` : '')
+          + (note ? `<span class="pagecraft-qapills-note">${esc(note)}</span>` : '')
+          + (link ? `<a class="pagecraft-qapills-link" href="${esc(link)}">${esc(linkLabel)} →</a>` : '')
+          + `</div>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-qapills')} data-qapills${alignStyle}>`
+        + `<div class="pagecraft-qapills-bar" role="tablist" aria-label="Questions">${pills}</div>`
+        + `<div class="pagecraft-qapills-stage">${panels}</div>`
+        + `</div>`;
+    }
+    case 'arches': {
+      const items = (Array.isArray(p.items) ? p.items as any[] : []).filter(Boolean).slice(0, 5);
+      const frames = items.map((it, i) => {
+        const src = esc(String(it.src || PH));
+        const alt = esc(String(it.alt || `Arch ${i + 1}`));
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        return `<li class="pagecraft-arches-item"><img class="pagecraft-arches-img" src="${src}" alt="${alt}"${dim} decoding="async"></li>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-arches')} data-arches><ul class="pagecraft-arches-list">${frames}</ul></div>`;
+    }
+    case 'reel': {
+      const items = (Array.isArray(p.reels) ? p.reels as any[] : []).filter(Boolean);
+      const ratio = cssRatio(p.ratio) || '9 / 16';
+      const showArrows = p.arrows !== 0 && items.length > 1;
+      const showDots = p.dots !== 0 && items.length > 1;
+      const nCount = items.length;
+      const slotOf = (i: number) => {
+        if (!nCount) return 'far';
+        let d = ((i % nCount) + nCount) % nCount;
+        if (d > nCount / 2) d -= nCount;
+        if (d === 0 || d === 1 || d === -1 || d === 2 || d === -2) return String(d);
+        return 'far';
+      };
+      const cards = items.map((it, i) => {
+        const rawSrc = String(it.src || '');
+        const src = esc(rawSrc || PH);
+        const poster = it.poster ? esc(String(it.poster)) : '';
+        const title = String(it.title || '').trim();
+        const alt = esc(String(it.alt || title || `Reel ${i + 1}`));
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        const isVideo = /\.(mp4|webm|mov|m4v)(\?|#|$)/i.test(rawSrc);
+        const media = isVideo
+          ? `<video class="pagecraft-reel-media" src="${src}"${poster ? ` poster="${poster}"` : ''} muted loop playsinline preload="metadata" aria-label="${alt}"></video>`
+          : `<img class="pagecraft-reel-media" src="${src}" alt="${alt}"${dim} decoding="async" draggable="false">`;
+        return `<div class="pagecraft-reel-card" role="group" aria-roledescription="slide" aria-label="${i + 1} of ${nCount}" data-reel-idx="${i}" data-slot="${slotOf(i)}">`
+          + media
+          + (title ? `<span class="pagecraft-reel-scrim" aria-hidden="true"></span><span class="pagecraft-reel-caption">${esc(title)}</span>` : '')
+          + `</div>`;
+      }).join('');
+      const prevSvg = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>';
+      const nextSvg = '<svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>';
+      const navBtns = showArrows
+        ? `<button type="button" class="pagecraft-reel-nav" data-reel-prev aria-label="Previous reel">${prevSvg}</button>`
+          + `<button type="button" class="pagecraft-reel-nav" data-reel-next aria-label="Next reel">${nextSvg}</button>`
+        : '';
+      const dotNav = showDots
+        ? `<nav class="pagecraft-reel-dots" aria-label="Choose a reel">`
+          + items.map((_, i) => `<button type="button" class="pagecraft-reel-dot" data-reel-dot="${i}" aria-label="Go to reel ${i + 1}" aria-current="${i === 0 ? 'true' : 'false'}"><span></span></button>`).join('')
+          + `</nav>`
+        : '';
+      return `<section ${at()} ${cx('pagecraft-reel')} data-reel${o.edit ? ' data-reel-edit' : ''} role="region" aria-roledescription="carousel" aria-label="Reel slider" style="--rl-ratio:${esc(ratio)}">`
+        + `<div class="pagecraft-reel-stage">${navBtns}<div class="pagecraft-reel-track">${cards}</div></div>`
+        + dotNav
+        + `<p class="pagecraft-reel-status" role="status" aria-live="polite"></p>`
+        + `</section>`;
+    }
+    case 'grow': {
+      const items = (Array.isArray(p.cards) ? p.cards as any[] : []).filter(Boolean);
+      const ratio = cssRatio(p.ratio) || '3 / 4';
+      const rawSpeed = parseFloat(String(p.speed ?? '36'));
+      const speed = Number.isFinite(rawSpeed) && rawSpeed >= 0 ? String(Math.round(rawSpeed)) : '36';
+      const renderCard = (it: any, i: number, clone: boolean) => {
+        const src = esc(String(it.src || PH));
+        const title = String(it.title || '').trim();
+        const sub = String(it.subtitle || '').trim();
+        const alt = esc(String(it.alt || title || `Card ${i + 1}`));
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        const cap = (title || sub)
+          ? `<span class="pagecraft-grow-scrim" aria-hidden="true"></span><span class="pagecraft-grow-cap">`
+            + (title ? `<span class="pagecraft-grow-title">${esc(title)}</span>` : '')
+            + (sub ? `<span class="pagecraft-grow-sub">${esc(sub)}</span>` : '')
+            + `</span>`
+          : '';
+        return `<button type="button" class="pagecraft-grow-card"${clone ? ' aria-hidden="true" tabindex="-1"' : ` aria-label="${alt}"`}>`
+          + `<img class="pagecraft-grow-img" src="${src}" alt="${clone ? '' : alt}"${dim} decoding="async" draggable="false">`
+          + cap
+          + `</button>`;
+      };
+      const primary = items.map((it, i) => renderCard(it, i, false)).join('');
+      const clones = (!o.edit && items.length > 1) ? items.map((it, i) => renderCard(it, i, true)).join('') : '';
+      return `<div ${at()} ${cx('pagecraft-grow')} data-grow data-grow-count="${items.length}" data-grow-speed="${esc(speed)}"${o.edit ? ' data-grow-edit' : ''} style="--gc-ratio:${esc(ratio)}">`
+        + `<div class="pagecraft-grow-bg" aria-hidden="true"><img class="pagecraft-grow-bg-img" src="${esc(String(items[0]?.src || PH))}" alt=""></div>`
+        + `<div class="pagecraft-grow-track">${primary}${clones}</div>`
+        + `</div>`;
+    }
+    case 'deck': {
+      const items = (Array.isArray(p.deckCards) ? p.deckCards as any[] : []).filter(Boolean);
+      const ratio = cssRatio(p.ratio) || '4 / 5';
+      const showArrows = p.arrows !== 0 && items.length > 1;
+      const cards = items.map((it, i) => {
+        const src = esc(String(it.src || PH));
+        const title = String(it.title || '').trim();
+        const tag = String(it.tag || '').trim();
+        const alt = esc(String(it.alt || title || `Card ${i + 1}`));
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        const depth = i <= 3 ? String(i) : 'back';
+        const cap = (title || tag)
+          ? `<span class="pagecraft-deck-scrim" aria-hidden="true"></span><figcaption class="pagecraft-deck-cap">`
+            + (tag ? `<span class="pagecraft-deck-tag">${esc(tag)}</span>` : '')
+            + (title ? `<span class="pagecraft-deck-title">${esc(title)}</span>` : '')
+            + `</figcaption>`
+          : '';
+        return `<figure class="pagecraft-deck-card" data-depth="${depth}" aria-hidden="${i === 0 ? 'false' : 'true'}">`
+          + `<img class="pagecraft-deck-img" src="${src}" alt="${alt}"${dim} decoding="async" draggable="false">`
+          + cap
+          + `</figure>`;
+      }).join('');
+      const prevSvg = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 3.5L5.5 8 10 12.5"/></svg>';
+      const nextSvg = '<svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 3.5L10.5 8 6 12.5"/></svg>';
+      const controls = showArrows
+        ? `<div class="pagecraft-deck-controls">`
+          + `<button type="button" class="pagecraft-deck-btn" data-deck-prev aria-label="Previous card">${prevSvg}</button>`
+          + `<span class="pagecraft-deck-count" data-deck-count aria-live="polite">1 / ${items.length}</span>`
+          + `<button type="button" class="pagecraft-deck-btn" data-deck-next aria-label="Next card">${nextSvg}</button>`
+          + `</div>`
+        : '';
+      return `<div ${at()} ${cx('pagecraft-deck')} data-deck${o.edit ? ' data-deck-edit' : ''} tabindex="0" role="region" aria-roledescription="carousel" aria-label="Card deck" style="--dk-ratio:${esc(ratio)}">`
+        + `<div class="pagecraft-deck-stage">${cards}</div>`
+        + controls
+        + `</div>`;
+    }
+    case 'metrics': {
+      const items = (Array.isArray(p.stats) ? p.stats as any[] : []).filter(Boolean);
+      const digits = '<span>0</span><span>1</span><span>2</span><span>3</span><span>4</span><span>5</span><span>6</span><span>7</span><span>8</span><span>9</span>';
+      const cards = items.map(it => {
+        const prefix = String(it.prefix || '');
+        const rawVal = String(it.value || '0');
+        const suffix = String(it.suffix || '');
+        const label = String(it.label || '');
+        const detail = String(it.detail || '');
+        const spoken = `${prefix}${rawVal}${suffix}`;
+        let dIdx = 0;
+        const glyphs = Array.from(rawVal).map(ch => {
+          if (ch >= '0' && ch <= '9') {
+            const dur = (0.82 + dIdx * 0.09).toFixed(2);
+            dIdx++;
+            return `<span class="pagecraft-metric-drum"><span class="pagecraft-metric-reel" style="--mt-d:${ch};--mt-dur:${dur}s">${digits}</span></span>`;
+          }
+          return `<span>${esc(ch)}</span>`;
+        }).join('');
+        return `<div class="pagecraft-metric-card">`
+          + `<div class="pagecraft-metric-val" aria-label="${esc(spoken)}">`
+          + (prefix ? `<span class="pagecraft-metric-affix" aria-hidden="true">${esc(prefix)}</span>` : '')
+          + `<span aria-hidden="true" style="display:inline-flex">${glyphs}</span>`
+          + (suffix ? `<span class="pagecraft-metric-affix" aria-hidden="true">${esc(suffix)}</span>` : '')
+          + `</div>`
+          + (label ? `<div class="pagecraft-metric-label">${esc(label)}</div>` : '')
+          + (detail ? `<p class="pagecraft-metric-detail">${esc(detail)}</p>` : '')
+          + `</div>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-metrics')} data-metrics${o.edit ? ' data-metrics-edit' : ''}>${cards}</div>`;
+    }
+    case 'spotlight': {
+      const items = (Array.isArray(p.tiles) ? p.tiles as any[] : []).filter(Boolean);
+      const cards = items.map(it => {
+        const tag = String(it.tag || '').trim();
+        const title = String(it.title || '').trim();
+        const detail = String(it.detail || '').trim();
+        const href = safeUrl(String(it.href || ''));
+        const linkLabel = String(it.linkLabel || 'Learn more').trim();
+        return `<article class="pagecraft-spot-card">`
+          + `<span class="pagecraft-spot-grid" aria-hidden="true"></span>`
+          + (tag ? `<span class="pagecraft-spot-tag">${esc(tag)}</span>` : '')
+          + (title ? `<h3 class="pagecraft-spot-title">${esc(title)}</h3>` : '')
+          + (detail ? `<p class="pagecraft-spot-detail">${esc(detail)}</p>` : '')
+          + (href ? `<a class="pagecraft-spot-link" href="${esc(href)}">${esc(linkLabel)} <span aria-hidden="true">&rarr;</span></a>` : '')
+          + `</article>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-spotlight')} data-spotlight${o.edit ? ' data-spotlight-edit' : ''}>${cards}</div>`;
+    }
+    case 'terminal': {
+      const title = String(p.title || 'terminal — zsh').trim();
+      const items = (Array.isArray(p.commands) ? p.commands as any[] : []).filter(Boolean);
+      const baseId = domId();
+      const tabs = items.length > 1
+        ? `<div class="pagecraft-term-tabs" role="tablist" aria-label="Terminal commands">`
+          + items.map((it, i) => `<button type="button" class="pagecraft-term-tab" id="${baseId}-tm-t-${i}" role="tab" aria-controls="${baseId}-tm-p-${i}" aria-selected="${i === 0 ? 'true' : 'false'}" tabindex="${i === 0 ? '0' : '-1'}">${esc(String(it.label || `Step ${i + 1}`))}</button>`).join('')
+          + `</div>`
+        : '';
+      const panels = items.map((it, i) => {
+        const cmd = String(it.cmd || '').trim();
+        const lines = String(it.output || '').split(/\r?\n/).map(s => s.trim()).filter(Boolean);
+        const note = String(it.note || '').trim();
+        const outHtml = lines.length
+          ? `<ul class="pagecraft-term-out">${lines.map(line => `<li${/^[✓✔]/.test(line) ? ' class="pagecraft-term-line-ok"' : ''}>${esc(line)}</li>`).join('')}</ul>`
+          : '';
+        return `<div class="pagecraft-term-panel" id="${baseId}-tm-p-${i}" role="tabpanel" aria-labelledby="${baseId}-tm-t-${i}" data-cmd="${esc(cmd)}"${i === 0 ? '' : ' hidden'}>`
+          + `<div class="pagecraft-term-body">`
+          + `<p class="pagecraft-term-cmd"><span class="pagecraft-term-prompt" aria-hidden="true">$</span><span class="pagecraft-term-text">${esc(cmd)}</span><span class="pagecraft-term-caret" aria-hidden="true"></span></p>`
+          + outHtml
+          + `</div>`
+          + (note ? `<div class="pagecraft-term-note">${esc(note)}</div>` : '')
+          + `</div>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-terminal')} data-terminal${o.edit ? ' data-terminal-edit' : ''}>`
+        + `<div class="pagecraft-term-bar"><span class="pagecraft-term-dots" aria-hidden="true"><i></i><i></i><i></i></span><span class="pagecraft-term-title">${esc(title)}</span><button type="button" class="pagecraft-term-copy" aria-label="Copy command">Copy</button></div>`
+        + tabs + panels + `</div>`;
+    }
+    case 'tilt': {
+      const ratio = cssRatio(p.ratio);
+      const ratioStyle = ratio ? ` style="--tl-ratio:${esc(ratio)}"` : '';
+      const items = (Array.isArray(p.tiltCards) ? p.tiltCards as any[] : []).filter(Boolean);
+      const cards = items.map((it, i) => {
+        const src = esc(String(it.src || PH));
+        const title = String(it.title || '').trim();
+        const tag = String(it.tag || '').trim();
+        const detail = String(it.detail || '').trim();
+        const alt = esc(String(it.alt || title || `Card ${i + 1}`));
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        return `<div class="pagecraft-tilt-wrap"><article class="pagecraft-tilt-card">`
+          + `<img class="pagecraft-tilt-img" src="${src}" alt="${alt}"${dim} decoding="async">`
+          + `<span class="pagecraft-tilt-scrim" aria-hidden="true"></span>`
+          + `<span class="pagecraft-tilt-glare" aria-hidden="true"></span>`
+          + `<div class="pagecraft-tilt-body">`
+          + (tag ? `<span class="pagecraft-tilt-tag">${esc(tag)}</span>` : '')
+          + (title ? `<h3 class="pagecraft-tilt-title">${esc(title)}</h3>` : '')
+          + (detail ? `<p class="pagecraft-tilt-detail">${esc(detail)}</p>` : '')
+          + `</div></article></div>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-tilt')}${ratioStyle} data-tilt${o.edit ? ' data-tilt-edit' : ''}>${cards}</div>`;
+    }
+    case 'flip': {
+      const trigger = p.trigger === 'hover' ? 'hover' : 'click';
+      const ratio = cssRatio(p.ratio);
+      const ratioStyle = ratio ? ` style="--fl-ratio:${esc(ratio)}"` : '';
+      const items = (Array.isArray(p.flipCards) ? p.flipCards as any[] : []).filter(Boolean);
+      const cards = items.map((it, i) => {
+        const src = String(it.src || '').trim();
+        const tag = String(it.tag || '').trim();
+        const title = String(it.title || '').trim();
+        const frontNote = String(it.frontNote || (trigger === 'hover' ? 'Hover to flip' : 'Tap to flip')).trim();
+        const backTitle = String(it.backTitle || title).trim();
+        const detail = String(it.detail || '').trim();
+        const href = safeUrl(String(it.href || ''));
+        const linkLabel = String(it.linkLabel || 'Learn more').trim();
+        const alt = esc(String(it.alt || title || `Card ${i + 1}`));
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        return `<div class="pagecraft-flip-card" role="button" tabindex="0" aria-pressed="false" data-flipped="0">`
+          + `<div class="pagecraft-flip-inner">`
+          + `<div class="pagecraft-flip-face pagecraft-flip-front">`
+          + (src ? `<img class="pagecraft-flip-img" src="${esc(src)}" alt="${alt}"${dim} decoding="async"><span class="pagecraft-flip-scrim" aria-hidden="true"></span>` : '')
+          + `<div class="pagecraft-flip-front-body">`
+          + (tag ? `<span class="pagecraft-flip-tag">${esc(tag)}</span>` : '')
+          + (title ? `<h3 class="pagecraft-flip-title">${esc(title)}</h3>` : '')
+          + (frontNote ? `<span class="pagecraft-flip-hint">${esc(frontNote)} <span aria-hidden="true">&#8635;</span></span>` : '')
+          + `</div></div>`
+          + `<div class="pagecraft-flip-face pagecraft-flip-back">`
+          + `<div class="pagecraft-flip-back-top">`
+          + (tag ? `<span class="pagecraft-flip-back-tag">${esc(tag)}</span>` : '')
+          + (backTitle ? `<h3 class="pagecraft-flip-back-title">${esc(backTitle)}</h3>` : '')
+          + (detail ? `<p class="pagecraft-flip-detail">${esc(detail)}</p>` : '')
+          + `</div>`
+          + `<div class="pagecraft-flip-back-foot">`
+          + (href ? `<a class="pagecraft-flip-link" href="${esc(href)}">${esc(linkLabel)} <span aria-hidden="true">&rarr;</span></a>` : `<span></span>`)
+          + `<span class="pagecraft-flip-return" aria-hidden="true">&#8634; Flip back</span>`
+          + `</div></div>`
+          + `</div></div>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-flip')}${ratioStyle} data-flip data-flip-trigger="${trigger}"${o.edit ? ' data-flip-edit' : ''}>${cards}</div>`;
+    }
+    case 'chapters': {
+      const ratio = cssRatio(p.frameRatio);
+      const ratioStyle = ratio ? ` style="--ch-ratio:${esc(ratio)}"` : '';
+      const autoSec = parseFloat(String(p.autoSeconds ?? '6'));
+      const autoAttr = Number.isFinite(autoSec) && autoSec > 0 ? String(autoSec) : '0';
+      const items = (Array.isArray(p.chapters) ? p.chapters as any[] : []).filter(Boolean);
+      const baseId = domId();
+      const slides = items.map((it, i) => {
+        const src = esc(String(it.src || PH));
+        const alt = esc(String(it.alt || it.chapterTitle || `Chapter ${i + 1}`));
+        const dim = (it.w && it.h) ? ` width="${parseInt(String(it.w), 10)}" height="${parseInt(String(it.h), 10)}"` : '';
+        const ov = String(it.overlayText || '');
+        return `<figure class="pagecraft-chapters-slide" id="${baseId}-ch-p-${i}" role="tabpanel" aria-labelledby="${baseId}-ch-b-${i}" data-ch-slide="${i}" data-active="${i === 0 ? '1' : '0'}" aria-hidden="${i === 0 ? 'false' : 'true'}">`
+          + `<img class="pagecraft-chapters-img" src="${src}" alt="${alt}"${dim} decoding="async">`
+          + (ov ? `<figcaption class="pagecraft-chapters-scrim"><p class="pagecraft-chapters-overlay">${esc(ov)}</p></figcaption>` : '')
+          + `</figure>`;
+      }).join('');
+      const btns = items.map((it, i) => {
+        const t = String(it.chapterTitle || `Chapter ${i + 1}`);
+        const sub = String(it.chapterSub || '');
+        return `<button type="button" class="pagecraft-chapters-btn" id="${baseId}-ch-b-${i}" role="tab" aria-controls="${baseId}-ch-p-${i}" aria-selected="${i === 0 ? 'true' : 'false'}" tabindex="${i === 0 ? '0' : '-1'}" data-ch-btn="${i}">`
+          + `<span class="pagecraft-chapters-bar" aria-hidden="true"><span class="pagecraft-chapters-fill"></span></span>`
+          + `<span class="pagecraft-chapters-title">${esc(t)}</span>`
+          + (sub ? `<span class="pagecraft-chapters-sub">${esc(sub)}</span>` : '')
+          + `</button>`;
+      }).join('');
+      return `<div ${at()} ${cx('pagecraft-chapters')} data-chapters data-auto="${esc(autoAttr)}"${ratioStyle}>`
+        + `<div class="pagecraft-chapters-stage">${slides}${autoAttr !== '0' && items.length > 1 && !o.edit ? '<button type="button" class="pagecraft-chapters-pause" data-ch-pause aria-pressed="false" hidden>Pause</button>' : ''}</div>`
+        + `<div class="pagecraft-chapters-nav" role="tablist" aria-label="Chapters">${btns}</div>`
+        + `</div>`;
     }
     case 'spacer': return `<div ${at()} ${cx('pagecraft-spacer')} aria-hidden="true"></div>`;
     case 'divider': return `<hr ${at()} ${cx('pagecraft-divider')}>`;
@@ -10711,7 +13471,7 @@ export function inspectFormRouting(source: Doc, visit: (form: FormRoutingObserva
   while (pending.length && !hasForms) {
     for (const node of pending.pop()!) {
       count();
-      if (node.type === 'form') { hasForms = true; break; }
+      if (isFormType(node.type)) { hasForms = true; break; }
       if (node.children?.length) pending.push(node.children);
     }
   }
@@ -10766,9 +13526,9 @@ const DEFAULT_COLS = 2;                       // what a fresh Columns drop gives
    of one widget. */
 const KEYS: Record<string, { type: string; label: string; icon: string; props?: Record<string, unknown> }> = {
   columns: { type: 'row', label: 'Columns', icon: 'columns' },
-  box: { type: 'box', label: 'Box', icon: 'section', props: { layout: 'block' } },
-  flex: { type: 'box', label: 'Flex', icon: 'row', props: { layout: 'flex' } },
-  grid: { type: 'box', label: 'Grid', icon: 'columns', props: { layout: 'grid' } },
+  box: { type: 'box', label: 'Box', icon: 'box', props: { layout: 'block' } },
+  flex: { type: 'box', label: 'Flex', icon: 'flex', props: { layout: 'flex' } },
+  grid: { type: 'box', label: 'Grid', icon: 'grid', props: { layout: 'grid' } },
   linkbox: { type: 'box', label: 'Link block', icon: 'link', props: { layout: 'block', link: '#' } }
 };
 const BASE: Record<string, string> = Object.fromEntries(
@@ -10862,6 +13622,36 @@ var i=d===-999?0:d===999?t.length-1:(k+d+t.length)%t.length;show(i);t[i].focus()
 
 
 const TABS_JS = `<script>
+(function(){Array.prototype.forEach.call(document.querySelectorAll('[data-tabs]'),function(w){
+var strip=[].slice.call(w.children).find(function(e){return e.getAttribute('role')==='tablist';});
+var t=strip?[].slice.call(strip.children).filter(function(e){return e.getAttribute('role')==='tab';}):[],p=[].slice.call(w.children).filter(function(e){return e.getAttribute('role')==='tabpanel';});
+if(!t.length)return;w.setAttribute('data-tabs-ready','');
+var ind=null,cur=0;
+if(strip){ind=document.createElement('span');ind.className='pagecraft-tab-indicator';ind.setAttribute('aria-hidden','true');ind.setAttribute('data-tab-ind-init','1');strip.appendChild(ind);}
+function moveInd(instant){
+if(!ind||!strip||!t[cur])return;var b=t[cur],bw=b.offsetWidth;if(!bw)return;
+if(instant)ind.setAttribute('data-tab-ind-init','1');else ind.removeAttribute('data-tab-ind-init');
+strip.setAttribute('data-tabs-spring','1');
+ind.style.width=bw+'px';ind.style.transform='translate3d('+b.offsetLeft+'px,'+(b.offsetTop+b.offsetHeight-2)+'px,0)';
+ind.setAttribute('data-tab-ind-ready','1');
+if(instant&&typeof requestAnimationFrame==='function'){requestAnimationFrame(function(){if(ind)ind.removeAttribute('data-tab-ind-init');});}
+}
+function show(i,instant){cur=i;t.forEach(function(b,k){var on=k===i;b.classList.toggle('on',on);
+b.setAttribute('aria-selected',on?'true':'false');b.tabIndex=on?0:-1;
+if(p[k]){if(on)p[k].removeAttribute('data-tab-idle');else p[k].setAttribute('data-tab-idle','');}});moveInd(!!instant);}
+show(Math.max(0,t.findIndex(function(b){return b.getAttribute('aria-selected')==='true';})),true);
+addEventListener('resize',function(){moveInd(true);});
+t.forEach(function(b,k){b.addEventListener('click',function(){show(k,false);});
+b.addEventListener('keydown',function(e){
+var d=e.key==='ArrowRight'?1:e.key==='ArrowLeft'?-1:e.key==='Home'?-999:e.key==='End'?999:0;
+if(!d)return;e.preventDefault();
+var i=d===-999?0:d===999?t.length-1:(k+d+t.length)%t.length;show(i,false);t[i].focus();});});
+});})();
+<\/script>
+`;
+
+/* The rich tabs runtime as shipped by renderer 3 (schemas 15 and 16). Frozen. */
+const TABS_JS_R3 = `<script>
 (function(){Array.prototype.forEach.call(document.querySelectorAll('[data-tabs]'),function(w){
 var strip=[].slice.call(w.children).find(function(e){return e.getAttribute('role')==='tablist';});
 var t=strip?[].slice.call(strip.children).filter(function(e){return e.getAttribute('role')==='tab';}):[],p=[].slice.call(w.children).filter(function(e){return e.getAttribute('role')==='tabpanel';});
@@ -10999,11 +13789,68 @@ b.parentNode.replaceChild(f,b);if(k)f.focus();
 <\/script>
 `;
 
+/* Opens a video in a modal lightbox dialog on click. Emitted only when a page has one. */
+const VIDEO_LIGHTBOX_JS = `<script>
+(function(){
+var bs=document.querySelectorAll('[data-video-lightbox] .pagecraft-video-play');if(!bs.length)return;
+var dlg=null,stage=null,frame=null,closeB=null,opener=null;
+function stop(){
+if(!frame)return;
+var v=frame.querySelector('video');
+if(v){if(v.pause)v.pause();v.removeAttribute('src');if(v.load)v.load();}
+frame.innerHTML='';
+}
+function ensureDialog(){
+if(dlg)return dlg;
+dlg=document.createElement('dialog');dlg.className='pagecraft-lightbox pagecraft-video-lightbox';dlg.setAttribute('aria-label','Video player');
+stage=document.createElement('div');stage.className='pagecraft-video-lightbox-stage';
+frame=document.createElement('div');frame.className='pagecraft-video-lightbox-frame';
+stage.appendChild(frame);
+closeB=document.createElement('button');closeB.className='pagecraft-lightbox-btn pagecraft-lightbox-close';closeB.type='button';closeB.setAttribute('aria-label','Close video');closeB.textContent='\u00d7';
+dlg.appendChild(stage);dlg.appendChild(closeB);
+document.body.appendChild(dlg);
+closeB.addEventListener('click',function(){dlg.close();});
+dlg.addEventListener('click',function(e){if(e.target===dlg||e.target===stage)dlg.close();});
+dlg.addEventListener('close',function(){stop();if(opener&&opener.focus)opener.focus();opener=null;});
+return dlg;
+}
+function makeNode(b,k){
+var vsrc=b.getAttribute('data-video-src');
+if(vsrc){
+var v=document.createElement('video');v.src=vsrc;v.autoplay=true;v.playsInline=true;
+if(b.hasAttribute('data-video-controls'))v.controls=true;
+if(b.hasAttribute('data-video-loop'))v.loop=true;
+if(b.hasAttribute('data-video-muted'))v.muted=true;
+return v;
+}
+var emb=b.getAttribute('data-embed')||'',f=document.createElement('iframe');
+f.src=emb+(emb.indexOf('?')<0?'?':'&')+'autoplay=1';
+f.title='Video';f.allow='accelerometer;autoplay;clipboard-write;encrypted-media;fullscreen;picture-in-picture';
+f.setAttribute('allowfullscreen','');if(k)f.setAttribute('data-pagecraft-keyboard-focus','');
+function c(){f.removeAttribute('data-pagecraft-keyboard-focus')}f.addEventListener('blur',c);f.addEventListener('pointerdown',c);
+return f;
+}
+Array.prototype.forEach.call(bs,function(b){
+b.addEventListener('click',function(){
+var k=b.matches(':focus-visible'),w=b.closest&&b.closest('[data-video-lightbox]');
+if(w&&typeof HTMLDialogElement==='function'){
+ensureDialog();stop();opener=b;
+frame.style.setProperty('--pc-vr',w.getAttribute('data-ratio')||'16 / 9');
+frame.appendChild(makeNode(b,k));
+dlg.showModal();closeB.focus();
+return;
+}
+var f=makeNode(b,k);
+b.parentNode.replaceChild(f,b);if(k)f.focus();
+});});})();
+<\/script>
+`;
+
 /* Emitted only onto pages with a Gallery whose lightbox is on. Every tile is
    already a working link to the full image, so this script never adds a
    capability — it upgrades a navigation into an overlay, and steps aside for a
    modified click or a browser with no <dialog>. */
-function lightboxRuntime() { return `<script>
+function lightboxRuntime(motion = true) { return `<script>
 (function(){
 var gs=document.querySelectorAll('[data-lightbox]');if(!gs.length)return;
 if(typeof HTMLDialogElement!=='function')return;
@@ -11055,7 +13902,7 @@ imgEl.parentNode.replaceChild(fresh,imgEl);imgEl=fresh;
 if(retry){errorEl.hidden=false;errorTitle.textContent='Loading image';errorDetail.textContent=it.alt||'';retryB.hidden=false;
 retryB.textContent='Trying again\u2026';retryB.setAttribute('aria-busy','true');retryB.setAttribute('aria-disabled','true');}
 else hideError(true);
-fresh.addEventListener('load',function(){if(id!==request)return;fresh.hidden=false;hideError(true);});
+fresh.addEventListener('load',function(){if(id!==request)return;fresh.hidden=false;hideError(true);${motion ? `if(typeof requestAnimationFrame==='function'){requestAnimationFrame(function(){if(id===request)fresh.setAttribute('data-lb-ready','1');});}else{fresh.setAttribute('data-lb-ready','1');}` : ''}});
 fresh.addEventListener('error',function(){if(id!==request)return;fresh.hidden=true;
 errorTitle.textContent='Image unavailable';errorDetail.textContent=it.alt||'This image could not be loaded.';
 retryB.hidden=false;retryB.textContent='Try again';retryB.removeAttribute('aria-busy');retryB.removeAttribute('aria-disabled');errorEl.hidden=false;});
@@ -11087,8 +13934,13 @@ at=i;show();dlg.showModal();
 /* Script assembly is deterministic. The pure marker lets the sealed UI build remove
    this export when it imports an unrelated Core subset through the host adapter. */
 const LB_JS = /* @__PURE__ */ lightboxRuntime();
+/* The lightbox runtime before its opening animation. Frozen: exports below schema 17 use it. */
+const LB_JS_R3 = /* @__PURE__ */ lightboxRuntime(false);
 
 const tidy = (css: string) => css.replace(/\}/g, '}\n').replace(/\n{2,}/g, '\n').replace(/^\s+|\s+$/g, '');
+/* HTML recognizes a style end tag even inside a CSS string. Escape just that prefix:
+   ordinary less-than operators in media and container queries must remain CSS delimiters. */
+const styleText = (css: string) => css.replace(/<(?=\/style[\t\n\f\r />])/gi, '\\3C ');
 
 /* `ctx` carries the item a detail page stands for, and `rel` — how far this file
    sits from the root. Both reach every link and every asset path through the
@@ -11178,15 +14030,19 @@ const SHARED_HEADER_END = HTML_COMMENT_OPEN + 'PAGECRAFT_SHARED_HEADER_END' + HT
 const SHARED_FOOTER_START = HTML_COMMENT_OPEN + 'PAGECRAFT_SHARED_FOOTER_START' + HTML_COMMENT_CLOSE;
 const SHARED_FOOTER_END = HTML_COMMENT_OPEN + 'PAGECRAFT_SHARED_FOOTER_END' + HTML_COMMENT_CLOSE;
 
-function buildPage(pg: Page, ctx: {
+type BuildPageContext = {
   col?: Collection | null; item?: Item | null; rel?: string; variants?: boolean;
   pageNo?: number; pages?: number;
-  /** Explicit legacy portable exports retain their renderer-2 text-tab runtime. */
+  /** Explicit legacy portable exports retain the output of the renderer they were built with. */
   schemaVersion?: number;
   /** `@font-face` rules to ship instead of the Google stylesheet link. Empty means link it,
       which is what a single self-contained file has to do — it has nowhere to put the files. */
   fontCss?: string;
-} = {}) {
+};
+function buildPage(pg: Page, ctx: BuildPageContext = {}) {
+  return withImageStyles(ctx.schemaVersion, () => buildPageFor(pg, ctx));
+}
+function buildPageFor(pg: Page, ctx: BuildPageContext) {
   const m = state.meta;
   /* `variants` has to be carried through rather than defaulted here: only the caller knows
      whether the export it is running writes separate files, and it is the one flag on this
@@ -11197,7 +14053,7 @@ function buildPage(pg: Page, ctx: {
     edit: false, col: ctx.col || null, item: ctx.item || null, rel: ctx.rel || '',
     variants: !!ctx.variants, pageNo: ctx.pageNo || 1, pages: ctx.pages || 1, pg
   };
-  const css = treeCss([pageRegion(pg, 'header'), pg.tree, pageRegion(pg, 'footer')], false);
+  const css = withImageStyles(ctx.schemaVersion, () => treeCss([pageRegion(pg, 'header'), pg.tree, pageRegion(pg, 'footer')], false));
   /* per page, not per project: two pages of a site can differ, and 34 KB is most of the weight
      of a page that has nothing moving on it */
   const moves = animUsed([pageRegion(pg, 'header'), pg.tree, pageRegion(pg, 'footer')]);
@@ -11221,6 +14077,7 @@ function buildPage(pg: Page, ctx: {
     + SHARED_FOOTER_START + footer + SHARED_FOOTER_END;
   const hasPublicSelect = /data-pagecraft-select/.test(body);
   const hasPublicDate = /data-pagecraft-date/.test(body);
+  const extraCss = extraWidgetCss(extraWidgetsUsed([pageRegion(pg, 'header'), pg.tree, pageRegion(pg, 'footer')]));
   const title = pg.title || `${pg.name} — ${m.name}`;
   const base = String(m.baseUrl || '').replace(/\/+$/, '');
   const abs = (u: string) => !u ? '' : (/^https?:/i.test(u) ? u : (base ? base + '/' + String(u).replace(/^\/+/, '') : u));
@@ -11233,17 +14090,17 @@ function buildPage(pg: Page, ctx: {
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${esc(title)}</title>
-${pg.desc ? `<meta name="description" content="${esc(pg.desc)}">\n` : ''}${canon ? `<link rel="canonical" href="${esc(canon)}">\n` : ''}${m.favicon ? `<link rel="icon" href="${esc(pageHref(m.favicon, o))}">\n` : ''}${ctx.fontCss ? `<style>\n${ctx.fontCss}\n</style>\n` : gfontsLink()}<meta property="og:type" content="${ctx.item && ctx.col ? 'article' : 'website'}">
+${pg.desc ? `<meta name="description" content="${esc(pg.desc)}">\n` : ''}${canon ? `<link rel="canonical" href="${esc(canon)}">\n` : ''}${m.favicon ? `<link rel="icon" href="${esc(pageHref(m.favicon, o))}">\n` : ''}${ctx.fontCss ? `<style>\n${styleText(ctx.fontCss)}\n</style>\n` : gfontsLink()}<meta property="og:type" content="${ctx.item && ctx.col ? 'article' : 'website'}">
 <meta property="og:title" content="${esc(title)}">
 ${pg.desc ? `<meta property="og:description" content="${esc(pg.desc)}">\n` : ''}${canon ? `<meta property="og:url" content="${esc(canon)}">\n` : ''}${ogImg ? `<meta property="og:image" content="${esc(ogImg)}">\n<meta name="twitter:card" content="summary_large_image">\n` : ''}${jsonLd(pg, { col: o.col, item: o.item, pageNo: o.pageNo })}<style>
-${tidy(css)}${hasPublicSelect ? `\n${PUBLIC_SELECT_CSS}` : ''}${hasPublicDate ? `\n${PUBLIC_DATE_CSS}` : ''}${moves ? `\n${ANIM_CSS}\n${ANIM_CALM}` : ''}
+${styleText(tidy(css) + (hasPublicSelect ? `\n${PUBLIC_SELECT_CSS}` : '') + (hasPublicDate ? `\n${PUBLIC_DATE_CSS}` : '') + extraCss + (moves ? `\n${ANIM_CSS}\n${ANIM_CALM}` : ''))}
 </style>
 ${isNotFound(pg) ? '<meta name="robots" content="noindex">\n' : ''}${demoteMainTags(m.headHtml || '')}${demoteMainTags(pg.headHtml || '')}
 </head>
 <body>
 <a class="pagecraft-skip" href="#${mainId}">Skip to content</a>
 ${body}
-${/data-slider/.test(body) ? SLIDE_JS : ''}${/data-copy/.test(body) ? CODE_JS : ''}${/data-tabs/.test(body) ? ((ctx.schemaVersion ?? SCHEMA) < 15 ? LEGACY_TABS_JS : TABS_JS) : ''}${/data-nav/.test(body) ? NAV_JS : ''}${/data-facade/.test(body) ? FACADE_JS : ''}${/data-lightbox/.test(body) ? LB_JS : ''}${hasPublicSelect ? PUBLIC_SELECT_JS : ''}${hasPublicDate ? PUBLIC_DATE_JS : ''}${moves ? `<script>\n${ANIM_JS}\n</script>\n` : ''}</body>
+${/data-slider/.test(body) ? (WIDGET_MOTION ? SLIDE_JS : SLIDE_JS_R3) : ''}${/data-copy/.test(body) ? CODE_JS : ''}${/data-tabs/.test(body) ? ((ctx.schemaVersion ?? SCHEMA) < 15 ? LEGACY_TABS_JS : WIDGET_MOTION ? TABS_JS : TABS_JS_R3) : ''}${(ctx.schemaVersion ?? SCHEMA) >= 17 && /pagecraft-accordion/.test(body) ? ACCORDION_JS : ''}${/data-nav/.test(body) ? NAV_JS : ''}${/data-facade/.test(body) ? FACADE_JS : ''}${/data-video-lightbox/.test(body) ? VIDEO_LIGHTBOX_JS : ''}${/data-lightbox/.test(body) ? (WIDGET_MOTION ? LB_JS : LB_JS_R3) : ''}${hasPublicSelect ? PUBLIC_SELECT_JS : ''}${hasPublicDate ? PUBLIC_DATE_JS : ''}${/data-audio/.test(body) ? AUDIO_JS : ''}${/data-countdown/.test(body) ? COUNTDOWN_JS : ''}${/data-filter-group/.test(body) ? FILTER_JS : ''}${/data-compare/.test(body) ? COMPARE_JS : ''}${/data-hotspot/.test(body) ? HOTSPOT_JS : ''}${/data-strips/.test(body) ? STRIPS_JS : ''}${/data-switcher/.test(body) ? SWITCHER_JS : ''}${/data-exhibit/.test(body) ? EXHIBIT_JS : ''}${/data-scrolly/.test(body) ? SCROLLY_JS : ''}${/data-clocks/.test(body) ? CLOCKS_JS : ''}${/data-roster/.test(body) ? ROSTER_JS : ''}${/data-tiers/.test(body) ? TIERS_JS : ''}${/data-qapills/.test(body) ? QAPILLS_JS : ''}${/data-chapters/.test(body) ? CHAPTERS_JS : ''}${/data-slotpicker/.test(body) ? SLOTPICKER_JS : ''}${/data-reel/.test(body) ? REEL_JS : ''}${/data-grow/.test(body) ? GROW_JS : ''}${/data-deck/.test(body) ? DECK_JS : ''}${/data-metrics/.test(body) ? METRICS_JS : ''}${/data-spotlight/.test(body) ? SPOTLIGHT_JS : ''}${/data-terminal/.test(body) ? TERMINAL_JS : ''}${/data-tilt/.test(body) ? TILT_JS : ''}${/data-flip/.test(body) ? FLIP_JS : ''}${moves ? `<script>\n${ANIM_JS}\n</script>\n` : ''}</body>
 </html>
 `;
 }
@@ -11748,11 +14605,12 @@ function proposalApply(changes: ProposalChange[], proposalId = '', options?: Pro
 
 export { editContext, atEditContext };
 export { hasRichTabPanels, tabPanelProblem, tabPanelNodes, enableTabPanels, tabAdd, tabRemove, tabMove, tabSelect, tabDuplicate, tabSelectionPath };
-export { STYLE_CLIP_KEY, STYLE_CLIP_VERSION, setStyleClipProject, styleClipLoad, styleClipClear };
+export { STYLE_CLIP_KEY, STYLE_CLIP_VERSION, setStyleClipProject, styleClipLoad, styleClipClear, styleClipOffered, styleClipHide };
 export type { EditContext };
 export {
   PROPOSAL_LIMITS, proposalPrepare, proposalCheck, proposalApply, proposalOutline, proposalNodeId,
-  esc, safeUrl, safeRichUrl, buildWordPressContentReference, parseWordPressContentReference, wordpressContentToken, parseWordPressContentToken, uid, clone, slugify, formFieldName, dbounce, DEF, TRANSITIONS, styleSeen, canDo, hasBackdrop, IC, ICONS, ICON_PATHS, ICON_NAMES, iconSvg, COMMON_STYLE, GF, stackFor, familyOf, isGoogle, usedFamilies, gfontsHref, gfontsLink, FONT_SUBSETS, parseFontCss, fontFaceCss, fontFile, fontGroups, FONT_BASE, LAYOUTS, COUNTS, DEFAULT_COLS, BASE, makeFor, labelOf, iconOf, rowRatios, matchLayout, N, cols, BOX, state, doc, page, tree, dk, DEV_KEY, DEV_LABEL, DEV_W, canvasWidth, fitZoom, ZOOMS, zoomFor, locate, locateAny, eachNode, nameOf, kindOf, lvl, holds, fitsIn, wrap, insert, moveNode, reid, pageMove, pageDup, pageDelete, dupNode, delNode, applyCols, seed, blankProject, quickAddSides, quickAdd, QUICK_SIDES, quickAddSections, quickAddSection, MIN_COL, BP_CHAIN, cssAt, rowRatiosAt, resizeCols, applyColsAt, rowStacked, rowReversed, setRowReversed, rowOrderProp, rowStacksOnTablet, setRowStackOnTablet, selIds, selNodes, multiOn, selSet, selToggle, selOrder, selRange, topMost, dupMany, delMany, moveMany, layerTarget, menuFor, ADV_SHARED, ctlKeys, fanTargets, RESERVED, TYPO_KEYS, TS_TYPES, tokenId, cvar, isRef, refId, colors, styles, classes, findColor, findStyle, findClass, nodeClasses, classAdd, classApply, classRemove, classFrom, classUsage, classDeleteCheck, classDelete, classMove, parseU, cssVal, setCss, STATES, stRead, stWrite, tgtObj, tgtIsClass, propVal, VAL, linkOf, kb, resolveColor, defaultTokens, ensureTokens, initUi, tokenVars, tokenCss, stripTypo, grabTypo, tsApply, tsUnlink, tsCanUpdateFrom, tsUpdateFrom, tsCreateFrom, tsUsage, styleAdd, styleDelete, U, colorDeleteCheck, colorDelete, colorAdd, colorUsage, clip, copyNode, pasteNode, dropTree, styleClip, copyStyles, stylePasteCheck, pasteStyles, pasteStylesMany, TEXT_SLOTS, SLOT_LABEL, PAGE_TEXT, contentKeys, textSlots, slotGet, slotSet, slotName, outsideTags, searchText, slotHits, snippet, searchAll, searchCount, replaceAll, blocks, findBlock, blockRootType, blockSave, blockInsert, blockDelete, components, findComponent, mobileMenuComponents, ensureMobileMenuComponent, findProp, instValue, instSet, imageSizeKey, imageSizeValue, instImageSizeSet, slotsOf, slotMark, slotKids, variantsOf, findVariant, instOwn, variantSet, variantFromInstance, variantUsage, variantDelete, variantRename, instControls, contentControls, contentKeysOf, CONTENT_PROP, propFromControl, PROP_KIND, componentFromNode, instanceInsert, instances, componentUsage, propAdd, propDelete, propRename, propMove, componentDelete, componentRename, componentOpen, componentClose, FIELD_TYPES, collections, findCollection, findField, findItem, uniqueId, collectionAdd, collectionDelete, collectionRename, fieldAdd, fieldDelete, collectionsReplace, collectionFieldSettingUsage, fieldMove, titleField, itemTitle, itemSlug, REF_DEPTH, fieldPaths, published, FILTER_OPS, matches, itemAdd, itemDelete, itemMove, itemSet, itemSetSlug, itemDraft, listItems, pageHref, isDetailTemplate, linkablePages, templateFor, exportTargets, contentJson, contentImport, sitePlan, bindableKeys, cmsBindable, cmsFieldTypes, COLL_CTL, bindGet, bindSet, bindField, boundField, COND_OPS, condValue, showsNode, condSet, srcSet, bindScope, BIND_CTL, bindSlots, guessBindings, applyBindings, previewIndex, previewItem, fieldValue, boundProps, TEMPLATES, templatePreview, pageFromTemplate, PATTERNS, patternInsert, flatten, step, smartTarget, crc32, CRC_T, applyOne, applyC, parentOf, firstChildOf, nudge, nudgeMany, atEdge, sendEdge, HOOKS, hist, checkpoint, edit, restore, historyLabel, undo, redo, LANGS, anchorsOf, parseLink, buildLink, pagedPath, pagedRel, listPageCount, paginatorOf, pageAt, ANIM_NAMES, ANIM_PFX, ANIM_SHA, animOf, animAttrs, animUsed, relink, pageSlugSet, FRONT, isFront, pageFront, NOT_FOUND, isNotFound, lint, gridTracks, lintCounts, sitemapXml, robotsTxt, jsonLd, jsonLdGraph, contrast, hex2rgb, parseColor, fmtColor, rgb2hsv, hsv2rgb, effective, chainTo, effectiveAt, SRCSET_W, imageWidths, sizesFor, A_RE, assetFile, assetPaths, ASSET_SLOTS, SCHEMA, migrate, PH, MQ, decl, selOf, PFX, widgetSlug, nodeClass, autoId, domIdOf, bucket, nodeCss, treeCss, publicFormControlCssFor, wordpressStyles, baseCss, LIGHTBOX_FAILURE_CSS, navCollapse, pager, TABS_JS, SLIDE_JS, CODE_JS, CODE_LANGS, codeSpans, tableGrid, collectionIndex, crumbTrail, crumbsShown, vid, vidSrc, vidPoster, embedUrl, canFacade, SEC_TAGS, FACADE_JS, LB_JS, para, stripScripts, renderNode, renderList, renderPublicLists, tidy, NAV_JS, PUBLIC_SELECT_JS, PUBLIC_DATE_JS, PUBLIC_SELECT_CSS, PUBLIC_DATE_CSS, SHARED_HEADER_START, SHARED_HEADER_END, SHARED_FOOTER_START, SHARED_FOOTER_END, buildPage, fieldAt, EMBED_FRAME_JS, EMBED_FRAME_HASH, canvasCsp, cleanRich,
+  isFormType, formFieldsOf, formBlockProps, bookingTotal,
+  esc, safeUrl, safeRichUrl, buildWordPressContentReference, parseWordPressContentReference, wordpressContentToken, parseWordPressContentToken, uid, clone, slugify, formFieldName, dbounce, DEF, TRANSITIONS, styleSeen, canDo, hasBackdrop, IC, IC_VIEW, icStroke, ICONS, ICON_PATHS, ICON_NAMES, iconSvg, COMMON_STYLE, GF, stackFor, familyOf, isGoogle, usedFamilies, gfontsHref, gfontsLink, FONT_SUBSETS, parseFontCss, fontFaceCss, fontFile, fontGroups, FONT_BASE, LAYOUTS, COUNTS, DEFAULT_COLS, BASE, makeFor, labelOf, iconOf, rowRatios, matchLayout, N, cols, BOX, state, doc, page, tree, dk, DEV_KEY, DEV_LABEL, DEV_W, canvasWidth, fitZoom, ZOOMS, zoomFor, locate, locateAny, eachNode, nameOf, kindOf, lvl, holds, fitsIn, wrap, insert, moveNode, reid, pageMove, pageDup, pageDelete, dupNode, delNode, applyCols, seed, blankProject, quickAddSides, quickAdd, QUICK_SIDES, quickAddSections, quickAddSection, MIN_COL, BP_CHAIN, cssAt, rowRatiosAt, resizeCols, applyColsAt, rowStacked, rowReversed, setRowReversed, rowOrderProp, rowStacksOnTablet, setRowStackOnTablet, selIds, selNodes, multiOn, selSet, selToggle, selOrder, selRange, topMost, dupMany, delMany, moveMany, layerTarget, menuFor, ADV_SHARED, ctlKeys, fanTargets, RESERVED, TYPO_KEYS, TS_TYPES, tokenId, cvar, isRef, refId, colors, styles, classes, findColor, findStyle, findClass, nodeClasses, classAdd, classApply, classRemove, classFrom, classUsage, classDeleteCheck, classDelete, classMove, parseU, cssVal, setCss, STATES, stRead, stWrite, tgtObj, tgtIsClass, propVal, VAL, linkOf, kb, resolveColor, defaultTokens, ensureTokens, initUi, tokenVars, tokenCss, stripTypo, grabTypo, tsApply, tsUnlink, tsCanUpdateFrom, tsUpdateFrom, tsCreateFrom, tsUsage, styleAdd, styleDelete, U, colorDeleteCheck, colorDelete, colorAdd, colorUsage, clip, copyNode, pasteNode, dropTree, styleClip, copyStyles, stylePasteCheck, pasteStyles, pasteStylesMany, TEXT_SLOTS, SLOT_LABEL, PAGE_TEXT, contentKeys, textSlots, slotGet, slotSet, slotName, outsideTags, searchText, slotHits, snippet, searchAll, searchCount, replaceAll, blocks, findBlock, blockRootType, blockSave, blockInsert, blockDelete, components, findComponent, mobileMenuComponents, ensureMobileMenuComponent, findProp, instValue, instSet, imageSizeKey, imageSizeValue, instImageSizeSet, slotsOf, slotMark, slotKids, variantsOf, findVariant, instOwn, variantSet, variantFromInstance, variantUsage, variantDelete, variantRename, instControls, contentControls, contentKeysOf, CONTENT_PROP, propFromControl, PROP_KIND, componentFromNode, instanceInsert, instances, componentUsage, propAdd, propDelete, propRename, propMove, componentDelete, componentRename, componentOpen, componentClose, FIELD_TYPES, collections, findCollection, findField, findItem, uniqueId, collectionAdd, collectionDelete, collectionRename, fieldAdd, fieldDelete, collectionsReplace, collectionFieldSettingUsage, fieldMove, titleField, itemTitle, itemSlug, REF_DEPTH, fieldPaths, published, FILTER_OPS, matches, itemAdd, itemDelete, itemMove, itemSet, itemSetSlug, itemDraft, listItems, pageHref, isDetailTemplate, linkablePages, templateFor, exportTargets, contentJson, contentImport, sitePlan, bindableKeys, cmsBindable, cmsFieldTypes, COLL_CTL, bindGet, bindSet, bindField, boundField, COND_OPS, condValue, showsNode, condSet, srcSet, bindScope, BIND_CTL, bindSlots, guessBindings, applyBindings, previewIndex, previewItem, fieldValue, boundProps, TEMPLATES, templatePreview, pageFromTemplate, PATTERNS, patternInsert, flatten, step, smartTarget, crc32, CRC_T, applyOne, applyC, parentOf, firstChildOf, nudge, nudgeMany, atEdge, sendEdge, HOOKS, hist, checkpoint, edit, restore, historyLabel, undo, redo, LANGS, anchorsOf, parseLink, buildLink, pagedPath, pagedRel, listPageCount, paginatorOf, pageAt, ANIM_NAMES, ANIM_PFX, ANIM_SHA, animOf, animAttrs, animUsed, relink, pageSlugSet, FRONT, isFront, pageFront, NOT_FOUND, isNotFound, lint, gridTracks, lintCounts, lintGroups, sitemapXml, robotsTxt, jsonLd, jsonLdGraph, contrast, hex2rgb, parseColor, fmtColor, rgb2hsv, hsv2rgb, effective, chainTo, effectiveAt, SRCSET_W, imageWidths, sizesFor, A_RE, assetFile, assetPaths, ASSET_SLOTS, SCHEMA, migrate, PH, MQ, decl, selOf, PFX, widgetSlug, nodeClass, autoId, domIdOf, bucket, nodeCss, treeCss, publicFormControlCssFor, wordpressStyles, baseCss, LIGHTBOX_FAILURE_CSS, navCollapse, pager, TABS_JS, ACCORDION_JS, SLIDE_JS, CODE_JS, CODE_LANGS, codeSpans, tableGrid, collectionIndex, crumbTrail, crumbsShown, vid, vidSrc, vidPoster, embedUrl, canFacade, canVideoLightbox, SEC_TAGS, FACADE_JS, VIDEO_LIGHTBOX_JS, VIDEO_LIGHTBOX_CSS, LB_JS, para, stripScripts, renderNode, renderList, renderPublicLists, tidy, NAV_JS, PUBLIC_SELECT_JS, PUBLIC_DATE_JS, PUBLIC_SELECT_CSS, PUBLIC_DATE_CSS, AUDIO_CSS, AUDIO_JS, COUNTDOWN_CSS, COUNTDOWN_JS, MARQUEE_CSS, FILTER_CSS, FILTER_JS, FLOATING_SECTION_CSS, COMPARE_CSS, COMPARE_JS, TIMELINE_CSS, PROGRESS_CSS, HOTSPOT_CSS, HOTSPOT_JS, STRIPS_CSS, STRIPS_JS, SWITCHER_CSS, SWITCHER_JS, EXHIBIT_CSS, EXHIBIT_JS, SCROLLY_CSS, SCROLLY_JS, CLOCKS_CSS, CLOCKS_JS, ROSTER_CSS, ROSTER_JS, TIERS_CSS, TIERS_JS, QAPILLS_CSS, QAPILLS_JS, DOCKBAR_CSS, ARCHES_CSS, CHAPTERS_CSS, CHAPTERS_JS, SLOTPICKER_CSS, SLOTPICKER_JS, REEL_CSS, REEL_JS, GROW_CSS, GROW_JS, DECK_CSS, DECK_JS, METRICS_CSS, METRICS_JS, SPOTLIGHT_CSS, SPOTLIGHT_JS, TERMINAL_CSS, TERMINAL_JS, TILT_CSS, TILT_JS, FLIP_CSS, FLIP_JS, extraWidgetCssFor, audioSrc, SHARED_HEADER_START, SHARED_HEADER_END, SHARED_FOOTER_START, SHARED_FOOTER_END, buildPage, fieldAt, EMBED_FRAME_JS, EMBED_FRAME_HASH, canvasCsp, cleanRich,
 };
 
 export { mobileMenuMode, mobileMenuDefinition, mobileMenuLinksNode, mobileMenuOwner, prepareMobileMenuEdit, setMobileMenuMode };

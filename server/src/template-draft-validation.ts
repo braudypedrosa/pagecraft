@@ -2,7 +2,7 @@ import * as Core from '../../app/src/core/index.ts';
 import { adoptHostDocument, DocumentSchemaError } from '../../app/src/host/schema.ts';
 import type { Doc, Node } from '../../app/src/core/types.ts';
 
-export const TEMPLATE_DRAFT_WIDGETS = new Set(['section','row','list','slider','column','box','heading','text','quote','image','gallery','video','icon','tabs','table','crumbs','button','nav','form','accordion','spacer','divider']);
+export const TEMPLATE_DRAFT_WIDGETS = new Set(['section','row','list','slider','column','box','heading','text','quote','image','gallery','compare','timeline','progress','hotspot','strips','switcher','exhibit','scrolly','clocks','roster','tiers','qapills','dockbar','arches','chapters','slotpicker','reel','grow','deck','metrics','spotlight','terminal','tilt','flip','video','audio','icon','countdown','marquee','filter','tabs','table','code','crumbs','button','nav','form','accordion','spacer','divider']);
 const nodeKeys = new Set(['id','type','props','css','st','anim','hide','cls','adv','children','use','vals','variant','slot','bind']);
 const object = (v: unknown): v is Record<string, any> => !!v && typeof v === 'object' && !Array.isArray(v);
 const fail = (message: string): never => { throw new Error(`invalid template document: ${message}`); };
@@ -76,7 +76,7 @@ export function validateTemplateDraftDocument(input: unknown, assetIds: readonly
   const scanValues = (v: unknown, key = ''): void => {
     if (typeof v === 'string') {
       if (/<\s*\/?\s*(script|iframe|object|embed|style|svg|math|link|meta|form)\b|\bon[a-z]+\s*=|javascript\s*:|data\s*:\s*text\/html|expression\s*\(|@import/i.test(v)) fail('unsafe content');
-      if (/^(action|href|src|link|url)$/i.test(key) && /^(?!https?:|mailto:|tel:|asset:|\/|#|\.|$)[a-z][a-z0-9+.-]*:/i.test(v.trim())) fail('unsafe URL');
+      if (/^(action|href|src|link|url)$/i.test(key) && /^(?!https?:|mailto:|tel:|asset:|data:audio\/[a-z0-9.+-]+(?:;[^,]*)?,|\/|#|\.|$)[a-z][a-z0-9+.-]*:/i.test(v.trim())) fail('unsafe URL');
       for (const match of v.matchAll(/asset:([a-z0-9]+(?:-[a-z0-9]+)*)/g)) if (!assetIds.includes(match[1])) fail(`unknown asset ${match[1]}`);
     } else if (Array.isArray(v)) v.forEach(x => scanValues(x, key));
     else if (object(v)) for (const [k,x] of Object.entries(v)) { if (/^on[a-z]+$/i.test(k) || ['__proto__','constructor','prototype'].includes(k)) fail('unsafe field'); scanValues(x,k); }
@@ -128,14 +128,22 @@ export function validateTemplateDraftDocument(input: unknown, assetIds: readonly
         if (node.anim.once !== undefined && node.anim.once !== 0 && node.anim.once !== 1) fail('invalid animation');
       }
       if (node.bind) for (const binding of Object.values(node.bind)) { shape(binding,['src','path'],'binding'); if (!safeIdentifier(binding.path)) fail('invalid binding'); }
-      const nested: Record<string,string[]> = {gallery:['src','alt','caption','w','h'],tabs:['label','panel','panelId'],accordion:['q','a'],nav:['id','label','href','pageId','parentId','cls','target','rel','objectType','objectId','anchor'],form:['type','label','name','ph','opts','required','half','width']};
-      const list = node.type === 'form' ? node.props.fields : node.props.items;
+      const nested: Record<string,string[]> = {gallery:['src','alt','caption','w','h'],arches:['src','alt','caption','w','h'],reel:['title','src','poster','alt','w','h'],grow:['title','subtitle','src','alt','w','h'],deck:['title','tag','src','alt','w','h'],metrics:['value','prefix','suffix','label','detail'],spotlight:['tag','title','detail','href','linkLabel'],terminal:['label','cmd','output','note'],tilt:['tag','title','detail','src','alt','w','h'],flip:['tag','title','frontNote','backTitle','detail','href','linkLabel','src','alt','w','h'],timeline:['tag','title','detail'],progress:['label','value','unit'],hotspot:['label','title','detail','x','y'],strips:['src','alt','tag','title','detail','w','h'],switcher:['label','meta','title','detail','src','alt','w','h','pos'],exhibit:['title','location','scope','year','href','src','alt','w','h'],scrolly:['title','detail','fact','src','alt','w','h'],clocks:['city','tz','address','phone','href','linkLabel','src','alt','w','h'],roster:['name','role','seat','credential','quote','href','linkLabel','src','alt','w','h'],tiers:['tierName','badge','priceUsd','priceEur','priceGbp','period','summary','features','ctaText','href','featured'],qapills:['q','a','note','href','linkLabel'],chapters:['chapterTitle','chapterSub','overlayText','src','alt','w','h'],slotpicker:['passName','passMeta','unitPrice','fixedTotal'],tabs:['label','panel','panelId'],accordion:['q','a'],nav:['id','label','href','pageId','parentId','cls','target','rel','objectType','objectId','anchor'],form:['type','label','name','ph','opts','required','half','width']};
+      if (node.type === 'dockbar' || node.type === 'slotpicker') {
+        for (const [key, shapeKeys] of [['fields',['type','label','name','ph','opts','required','half','width']],['slots',['time']]] as const) {
+          const rows = (node.props as any)[key];
+          if (rows === undefined) continue;
+          if (!Array.isArray(rows) || rows.length > 500) fail('invalid items');
+          for (const row of rows) { shape(row,[...shapeKeys],'item'); if (Object.values(row).some(v=>!['string','number','boolean'].includes(typeof v))) fail('invalid item value'); }
+        }
+      }
+      const list = node.type === 'form' ? node.props.fields : node.type === 'chapters' ? node.props.chapters : node.type === 'slotpicker' ? node.props.passes : node.type === 'reel' ? node.props.reels : node.type === 'grow' ? node.props.cards : node.type === 'deck' ? node.props.deckCards : node.type === 'metrics' ? node.props.stats : node.type === 'spotlight' ? node.props.tiles : node.type === 'terminal' ? node.props.commands : node.type === 'tilt' ? node.props.tiltCards : node.type === 'flip' ? node.props.flipCards : node.props.items;
       if (list !== undefined && nested[node.type]) { if (!Array.isArray(list) || list.length > 500) fail('invalid items'); for (const item of list) { shape(item,nested[node.type],'item'); if (Object.values(item).some(v=>!['string','number','boolean'].includes(typeof v))) fail('invalid item value'); } }
       const allowedProps = new Set([...Object.keys(Core.DEF[node.type].make().props), ...Core.ctlKeys(node.type), 'link', 'target', 'ts']);
       if (Object.keys(node.props).some(key => !allowedProps.has(key) || key.startsWith('_'))) fail('unknown widget property');
       cssValue(node.css); if(node.st) cssValue(node.st);
-      if (node.type === 'form' && (node.props.action || (node.props.mode && node.props.mode !== 'external'))) fail('form destination must be unconfigured');
-      if (node.type === 'form' && node.props.method && String(node.props.method).toLowerCase() !== 'post') fail('form method unsupported');
+      if (Core.isFormType(node.type) && (node.props.action || (node.props.mode && node.props.mode !== 'external'))) fail('form destination must be unconfigured');
+      if (Core.isFormType(node.type) && node.props.method && String(node.props.method).toLowerCase() !== 'post') fail('form method unsupported');
       scanValues(node.props); scanValues(node.css); scanValues(node.st); scanValues(node.vals); scanValues(node.adv); scanValues(node.anim); scanValues(node.hide); scanValues(node.cls); scanValues(node.bind); scanValues(node.use); scanValues(node.slot);
       walk(node.children, node.type, depth + 1);
     }

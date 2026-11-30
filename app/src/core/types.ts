@@ -23,7 +23,8 @@ export type ParentType = WidgetType | null;
 
 export type WidgetType =
   | 'section' | 'row' | 'list' | 'slider' | 'column' | 'box'
-  | 'heading' | 'text' | 'quote' | 'image' | 'gallery' | 'video' | 'icon'
+  | 'heading' | 'text' | 'quote' | 'image' | 'gallery' | 'video' | 'audio' | 'icon'
+  | 'countdown' | 'marquee' | 'filter' | 'compare' | 'timeline' | 'progress' | 'hotspot' | 'strips' | 'switcher' | 'exhibit' | 'scrolly' | 'clocks' | 'roster' | 'tiers' | 'qapills' | 'dockbar' | 'arches' | 'chapters' | 'slotpicker' | 'reel' | 'grow' | 'deck' | 'metrics' | 'spotlight' | 'terminal' | 'tilt' | 'flip'
   | 'tabs' | 'table' | 'code' | 'crumbs'
   | 'button' | 'nav' | 'form' | 'accordion' | 'embed'
   | 'spacer' | 'divider';
@@ -68,6 +69,7 @@ export interface BoxProps {
   tag?: string;
   link?: string;
   target?: string;
+  tags?: string;
 }
 
 /* ---- per-widget props ---------------------------------------------------
@@ -80,7 +82,7 @@ interface Linkable { link?: string; target?: string }
 /** Carried by anything that can take a text style. */
 interface Styled { ts?: string }
 
-export interface SectionProps { tag?: string; width?: string; inner?: string }
+export interface SectionProps { tag?: string; width?: string; inner?: string; floating?: 0 | 1 | boolean }
 export interface RowProps { }
 export interface ColumnProps { }
 export interface ListProps {
@@ -105,7 +107,7 @@ export interface ImageProps extends Linkable {
   w?: string; h?: string; lazy?: 0 | 1 | boolean;
 }
 export interface GalleryProps {
-  items?: GalleryTile[]; ratio?: string; fit?: string;
+  items?: GalleryTile[]; galleryLayout?: 'grid' | 'masonry'; ratio?: string; fit?: string;
   captions?: 0 | 1 | boolean; lightbox?: 0 | 1 | boolean; lazy?: 0 | 1 | boolean;
 }
 export interface GalleryTile { src?: string; alt?: string; caption?: string; w?: string; h?: string }
@@ -113,6 +115,7 @@ export interface VideoProps {
   src?: string; poster?: string; ratio?: string;
   autoplay?: 0 | 1 | boolean; loop?: 0 | 1 | boolean;
   muted?: 0 | 1 | boolean; controls?: 0 | 1 | boolean; facade?: 0 | 1 | boolean;
+  lightbox?: 0 | 1 | boolean;
 }
 export interface IconProps extends Linkable { name?: string; label?: string }
 export interface ButtonProps extends Linkable, Styled {
@@ -181,6 +184,7 @@ export interface TabsProps { items?: TabPanel[] }
     the pair of arrow buttons, and a page without one still swipes and scrolls. */
 export interface SliderProps {
   controlsPosition?: 'sides' | 'bottom';
+  pagination?: 'dots' | 'progress';
   arrows?: 0 | 1;
   /** what a screen reader calls the scrollable region */
   aria?: string;
@@ -236,6 +240,90 @@ export interface AccordionProps {
 }
 export interface QaItem { q?: string; a?: string }
 export interface EmbedProps { html?: string; ratio?: string }
+export interface AudioProps {
+  src?: string; title?: string; subtitle?: string; artwork?: string;
+  autoplay?: 0 | 1; loop?: 0 | 1; controls?: 0 | 1;
+}
+export interface CountdownProps {
+  target?: string; done?: string; showSeconds?: 0 | 1; display?: 'cards' | 'inline';
+  lblDays?: string; lblHours?: string; lblMins?: string; lblSecs?: string;
+}
+export interface MarqueeProps {
+  dir?: string; speed?: string; gap?: string; pause?: 0 | 1; fade?: 0 | 1;
+}
+export interface FilterProps {
+  group?: string; all?: string; tags?: string; align?: string;
+}
+export interface CompareProps {
+  beforeSrc?: string; afterSrc?: string; beforeAlt?: string; afterAlt?: string;
+  beforeLabel?: string; afterLabel?: string; labels?: 0 | 1 | boolean; ratio?: string; position?: string;
+}
+export interface TimelineItem { tag?: string; title?: string; detail?: string }
+export interface TimelineProps {
+  orientation?: string; marker?: string;
+  items?: TimelineItem[];
+}
+export interface ProgressItem { label?: string; value?: string; unit?: string }
+export interface ProgressProps {
+  items?: ProgressItem[]; showValue?: 0 | 1 | boolean; rounded?: 0 | 1 | boolean;
+}
+export interface HotspotItem { label?: string; title?: string; detail?: string; x?: string; y?: string }
+export interface HotspotProps {
+  src?: string; alt?: string; w?: string; h?: string; ratio?: string;
+  items?: HotspotItem[];
+}
+export interface StripsItem { src?: string; alt?: string; tag?: string; title?: string; detail?: string; w?: string; h?: string }
+export interface StripsProps {
+  trigger?: 'click' | 'hover';
+  captions?: 0 | 1 | boolean;
+  open?: string;
+  reach?: string;
+  bounce?: string;
+  items?: StripsItem[];
+}
+export interface SwitcherItem { label?: string; meta?: string; title?: string; detail?: string; src?: string; alt?: string; w?: string; h?: string; pos?: string }
+export interface SwitcherProps { stageLayout?: string; ratio?: string; items?: SwitcherItem[] }
+export interface ExhibitItem { title?: string; location?: string; scope?: string; year?: string; href?: string; src?: string; alt?: string; w?: string; h?: string }
+export interface ExhibitProps { previewRatio?: string; items?: ExhibitItem[] }
+export interface ScrollyItem { title?: string; detail?: string; fact?: string; src?: string; alt?: string; w?: string; h?: string }
+export interface ScrollyProps { stickyRatio?: string; items?: ScrollyItem[] }
+export interface ClocksItem { city?: string; tz?: string; address?: string; phone?: string; href?: string; linkLabel?: string; src?: string; alt?: string; w?: string; h?: string }
+export interface ClocksProps { hour12?: number; opens?: string; closes?: string; openLabel?: string; closedLabel?: string; items?: ClocksItem[] }
+export interface RosterItem { name?: string; role?: string; seat?: string; credential?: string; quote?: string; href?: string; linkLabel?: string; src?: string; alt?: string; w?: string; h?: string }
+export interface RosterProps { portraitRatio?: string; seatLabel?: string; credLabel?: string; items?: RosterItem[] }
+export interface TiersItem { tierName?: string; badge?: string; priceUsd?: string; priceEur?: string; priceGbp?: string; period?: string; summary?: string; features?: string; ctaText?: string; href?: string; featured?: number }
+export interface TiersProps { defaultCurrency?: string; usdLabel?: string; eurLabel?: string; gbpLabel?: string; items?: TiersItem[] }
+export interface QapillsItem { q?: string; a?: string; note?: string; href?: string; linkLabel?: string }
+export interface QapillsProps { pillAlign?: string; items?: QapillsItem[] }
+export interface DockbarItem { fieldLabel?: string; fieldType?: string; ph?: string; choices?: string }
+interface FormBlockProps { mode?: string; action?: string; method?: string; submit?: string; aria?: string; success?: string; fields?: FormField[] }
+export interface DockbarProps extends FormBlockProps { items?: DockbarItem[] }
+export interface ArchesProps { archSpread?: string; items?: GalleryTile[] }
+export interface ChaptersItem { chapterTitle?: string; chapterSub?: string; overlayText?: string; src?: string; alt?: string; w?: string; h?: string }
+export interface ChaptersProps { frameRatio?: string; autoSeconds?: string; chapters?: ChaptersItem[] }
+export interface SlotpickerItem { passName?: string; passMeta?: string; unitPrice?: string; fixedTotal?: number }
+export interface SlotpickerProps extends FormBlockProps {
+  note?: string; currencySymbol?: string; showPrices?: number; showTotal?: number; showGuests?: number; maxGuests?: string; showTimes?: number;
+  passHeading?: string; guestHeading?: string; slotHeading?: string; contactHeading?: string; summaryTitle?: string;
+  serviceLabel?: string; guestLabel?: string; timeLabel?: string; totalLabel?: string; perGuestLabel?: string; fixedLabel?: string;
+  passes?: SlotpickerItem[]; slots?: { time?: string }[];
+}
+export interface ReelItem { title?: string; src?: string; poster?: string; alt?: string; w?: string; h?: string }
+export interface ReelProps { ratio?: string; arrows?: 0 | 1; dots?: 0 | 1; reels?: ReelItem[] }
+export interface GrowItem { title?: string; subtitle?: string; src?: string; alt?: string; w?: string; h?: string }
+export interface GrowProps { ratio?: string; speed?: string; cards?: GrowItem[] }
+export interface DeckItem { title?: string; tag?: string; src?: string; alt?: string; w?: string; h?: string }
+export interface DeckProps { ratio?: string; arrows?: 0 | 1; deckCards?: DeckItem[] }
+export interface MetricItem { value?: string; prefix?: string; suffix?: string; label?: string; detail?: string }
+export interface MetricsProps { stats?: MetricItem[] }
+export interface SpotlightItem { tag?: string; title?: string; detail?: string; href?: string; linkLabel?: string }
+export interface SpotlightProps { tiles?: SpotlightItem[] }
+export interface TerminalCommand { label?: string; cmd?: string; output?: string; note?: string }
+export interface TerminalProps { title?: string; commands?: TerminalCommand[] }
+export interface TiltCardItem { tag?: string; title?: string; detail?: string; src?: string; alt?: string; w?: string; h?: string }
+export interface TiltProps { ratio?: string; tiltCards?: TiltCardItem[] }
+export interface FlipCardItem { tag?: string; title?: string; frontNote?: string; backTitle?: string; detail?: string; href?: string; linkLabel?: string; src?: string; alt?: string; w?: string; h?: string }
+export interface FlipProps { trigger?: 'click' | 'hover'; ratio?: string; flipCards?: FlipCardItem[] }
 export interface SpacerProps { }
 export interface DividerProps { }
 
@@ -243,8 +331,10 @@ export interface DividerProps { }
 export interface PropsByType {
   section: SectionProps; row: RowProps; list: ListProps; column: ColumnProps; box: BoxProps;
   heading: HeadingProps; text: TextProps; quote: QuoteProps; image: ImageProps; gallery: GalleryProps;
-  video: VideoProps; icon: IconProps; button: ButtonProps; nav: NavProps;
+  video: VideoProps; audio: AudioProps; icon: IconProps; button: ButtonProps; nav: NavProps;
   form: FormProps; accordion: AccordionProps; tabs: TabsProps; table: TableProps; code: CodeProps; crumbs: CrumbsProps; slider: SliderProps; embed: EmbedProps;
+  countdown: CountdownProps; marquee: MarqueeProps; filter: FilterProps;
+  compare: CompareProps; timeline: TimelineProps; progress: ProgressProps; hotspot: HotspotProps; strips: StripsProps; switcher: SwitcherProps; exhibit: ExhibitProps; scrolly: ScrollyProps; clocks: ClocksProps; roster: RosterProps; tiers: TiersProps; qapills: QapillsProps; dockbar: DockbarProps; arches: ArchesProps; chapters: ChaptersProps; slotpicker: SlotpickerProps; reel: ReelProps; grow: GrowProps; deck: DeckProps; metrics: MetricsProps; spotlight: SpotlightProps; terminal: TerminalProps; tilt: TiltProps; flip: FlipProps;
   spacer: SpacerProps; divider: DividerProps;
 }
 
@@ -471,7 +561,7 @@ export interface Handle {
 export type ControlKind =
   | 'text' | 'area' | 'select' | 'unit' | 'lengthList' | 'slider' | 'color' | 'pick' | 'toggle'
   | 'box' | 'border' | 'img' | 'opt' | 'dims' | 'link' | 'rich' | 'tstyle' | 'source'
-  | 'items' | 'fields' | 'qa' | 'imgs' | 'icon' | 'cols' | 'order' | 'stack';
+  | 'items' | 'fields' | 'qa' | 'imgs' | 'icon' | 'cols' | 'order' | 'stack' | 'focal';
 
 export interface Control {
   t: ControlKind;
@@ -498,6 +588,8 @@ export interface Control {
   /** what a freshly added row holds. A tab with no label has nothing to click, so it cannot
       start empty the way an unanswered question can. */
   rowNew?: [string, string];
+  /** multi-field item definition for `qa` repeaters that hold 2+ columns per item. */
+  rowFields?: { k: string; label: string; ph?: string; def?: string; area?: 0 | 1; img?: 0 | 1; toggle?: 0 | 1; opts?: [string, string][] }[];
   addLabel?: string;
   /** a setting rather than content, so it never appears as bindable. `BIND_CTL` decides by
       control kind, which is right until the same kind means both things: a filter's value is
@@ -892,6 +984,8 @@ export interface Finding {
   where: { page?: string; slug?: string; region?: string; node?: string };
   nodeId?: string;
   target?: FindingTarget;
+  /** Set when the finding comes from inside a component instance: fixing the definition fixes every use. */
+  component?: { id: string; name: string };
 }
 
 /* ---- find and replace ------------------------------------------------- */

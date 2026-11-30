@@ -18,6 +18,7 @@ import {
 import type { AccountAuth, VerifiedIdentity } from "../src/account-auth.ts";
 import type { Context } from "hono";
 import { MemoryHostedPublicationStore } from "../src/publications.ts";
+import { MemorySitePreviewStore } from "../src/site-previews.ts";
 import { MemoryAssetStore, type AssetStore } from "../src/assets.ts";
 import {
   FileSiteTemplateStore,
@@ -128,6 +129,9 @@ const rig = (options: {
   trustCloudflare?: boolean;
   /** Tests that need several owned sites for reasons unrelated to the Free allowance. */
   plan?: "pro";
+  /** Serve sites only through hosted publications, as Cloud staging and production do. */
+  publications?: boolean;
+  sitePreviews?: MemorySitePreviewStore;
 } = {}) => {
   const store = new MemoryStore(),
     auth = options.plan ? new PlanAuthStore(options.plan) : new MemoryAuthStore(),
@@ -145,6 +149,8 @@ const rig = (options: {
     editorHtml: "<title>Builder</title>",
     assets: options.assets,
     siteTemplates: options.siteTemplates,
+    publications: options.publications ? new MemoryHostedPublicationStore() : undefined,
+    sitePreviews: options.sitePreviews,
   });
   const request = (path: string, init: RequestInit = {}) =>
     app.request(
@@ -229,11 +235,8 @@ test("anonymous visitors are sent to sign in and a verified identity always sees
   a.match(html, /height:52px/);
   a.match(html, /width:var\(--pc-rail-width\)/);
   a.match(html, /padding:0 var\(--pc-rail-padding-x\)/);
-  a.match(
-    html,
-    /<button type="button" data-site-view="sites" aria-pressed="true">/,
-  );
-  a.doesNotMatch(html, /data-site-view="recent"/);
+  a.match(html, /<nav class="pc-rail" aria-label="Sites navigation"><a href="\/" aria-current="page">/);
+  a.doesNotMatch(html, /data-site-view=/, "no shared sites, so no Owned/Shared filter");
   a.doesNotMatch(html, /class="pc-rail-account"/);
   a.doesNotMatch(html, /data-account-open/);
 });
@@ -469,6 +472,94 @@ test("Cloud saves reuse cached drafts but publishing revalidates before its atom
   a.equal(preparations, 1);
 });
 
+test("an unpublished site's overview shows its saved thumbnail instead of rendering the draft", async () => {
+  /* On staging the on-demand draft render took 44 s, so the overview timed out and said
+     "Preview unavailable" for a site whose dashboard card had a thumbnail all along. */
+  const previews = new MemorySitePreviewStore();
+  const { request, accountAuth, auth } = rig({ publications: true, sitePreviews: previews });
+  accountAuth.current = { authUserId: "auth-1", email: "thumb@example.test", name: "Thumb" };
+  await auth.ensureAuthUser("auth-1", "thumb@example.test", "Thumb");
+  const { id } = await (await request("/api/sites", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Thumbs", doc: doc() }),
+  })).json() as { id: string };
+  await previews.put(id, "draft-1", new Uint8Array([1, 2, 3]));
+  const overview = await (await request(`/sites/${id}`)).text();
+  a.match(overview, /class="pc-manage-preview is-ready has-thumb"/);
+  a.match(overview, new RegExp(`<img class="pc-manage-thumb" src="[^"]*${id}[^"]*draft-1[^"]*"`));
+  a.doesNotMatch(overview, /<iframe src=/);
+  a.match(overview, /Open the builder<\/span>/);
+});
+
+test("reaching the Free site limit offers a way to ask for more, not a dead end", async () => {
+  const { request, accountAuth, auth } = rig();
+  accountAuth.current = { authUserId: "auth-1", email: "one@example.test", name: "One" };
+  await auth.ensureAuthUser("auth-1", "one@example.test", "One");
+  a.equal((await request("/api/sites", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Only", doc: doc() }),
+  })).status, 201);
+
+  const html = await (await request("/")).text();
+  a.match(html, /<h2>Site limit reached<\/h2>/);
+  a.match(html, /<button class="pc-btn primary" type="button" disabled aria-describedby="site-limit" title="You've used the 1 site on the Free plan\.">Add new site<\/button>/,
+    "the disabled button says why and points at the explanation");
+  a.match(html, /id="site-limit"/);
+  a.match(html, /<a class="pc-btn primary pc-limit-action" href="mailto:hello@braudyp\.dev\?subject=More%20Pagecraft%20sites">Ask for more sites<\/a>/);
+  a.match(html, /class="pc-limit-contact">hello@braudyp\.dev<\/p>/, "the address is readable without a mail app");
+
+  const account = await (await request("/account?tab=plan")).text();
+  a.match(account, />Ask for more sites<\/a>/);
+});
+
+test("a site that was never published says so and never links to its empty address", async () => {
+  /* Found on staging: a new site is stored with published version 1, so the overview said
+     "Last published" and "available on its Pagecraft address", and View site, the card's
+     address, Copy public link and the overview preview all opened "No published site". */
+  const { request, accountAuth, auth } = rig({ publications: true });
+  accountAuth.current = { authUserId: "auth-1", email: "new@example.test", name: "New" };
+  await auth.ensureAuthUser("auth-1", "new@example.test", "New");
+  const created = await request("/api/sites", {
+    method: "POST",
+    headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Fresh", doc: doc() }),
+  });
+  a.equal(created.status, 201);
+  const { id } = await created.json() as { id: string };
+
+  const live = await request("/fresh/");
+  a.equal(live.status, 404, "nothing is served at the address yet");
+
+  const dashboard = await (await request("/")).text();
+  a.match(dashboard, /class="pc-site-state draft">Not published<\/div>/);
+  a.doesNotMatch(dashboard, /Draft changes/);
+  a.doesNotMatch(dashboard, /<a class="pc-site-url"/, "the address is text, not a link to a 404");
+  a.match(dashboard, /<span class="pc-site-url" title="This address goes live the first time you publish\.">admin\.test\/fresh<\/span>/);
+  a.doesNotMatch(dashboard, />Copy public link<\/button>/, "no Copy public link for an address that serves nothing");
+  a.doesNotMatch(dashboard, />View site<\/a>/);
+  a.match(dashboard, /<button class="pc-btn" type="button" disabled title="Publish from the builder to put this site online\.">View site<\/button>/);
+
+  const overview = await (await request(`/sites/${id}`)).text();
+  a.match(overview, /class="pc-manage-state draft">Not published<\/span>/);
+  a.match(overview, /<dt>Last published<\/dt><dd>Not published yet<\/dd>/);
+  a.doesNotMatch(overview, /available on its Pagecraft address/);
+  a.match(overview, /This address goes live the first time you publish\./);
+  a.doesNotMatch(overview, /data-copy-value=/, "no Copy link for the empty address");
+  a.doesNotMatch(overview, /<iframe src=/, "no frame of the empty address, and no slow on-demand draft render");
+  a.match(overview, /Open the builder to see the draft/, "with no saved thumbnail yet it says where the draft is");
+  a.doesNotMatch(overview, /Open live site/);
+  a.match(overview, /<h2>Not published yet<\/h2>/);
+  a.match(overview, new RegExp(`href="/edit/${id}">Open the builder</a>`));
+
+  a.doesNotMatch(overview, /<a class="pc-manage-url"/, "the header address is text too");
+  a.doesNotMatch(overview, />View site<\/a>/, "the header has no View site link to a 404");
+  a.match(overview, /d\.readyState==='complete'&&d\.URL!=='about:blank'\)ready\(\)/, "a preview that loaded before the script ran is shown");
+  const settings = await (await request(`/sites/${id}/settings`)).text();
+  a.equal(settings.includes("Last published"), false);
+});
+
 test("dashboard renders searchable builder-style site cards and the owner quota", async () => {
   const { request, accountAuth, auth } = rig();
   accountAuth.current = {
@@ -513,7 +604,7 @@ test("dashboard renders searchable builder-style site cards and the owner quota"
   a.match(html, />Owner<\/div>/);
   a.match(html, /1 site remaining/);
   a.match(html, /0 of 1 owned sites · 0 KB of 100 MB media used/);
-  a.match(html, /data-site-view="owned"/);
+  a.doesNotMatch(html, /data-site-view="owned"/, "a solo owner gets no filter");
   a.match(html, /data-filter-empty/);
   a.match(html, /No sites match your search/);
   a.match(html, /No shared sites yet/);
@@ -555,8 +646,9 @@ test("dashboard create modal independently keeps only the latest template versio
     templates,
   );
 
-  a.match(html, /name="premadeTemplate" value="independent-studio@2\.0\.9" data-template-name="Northline · Creative Studio"/);
-  a.match(html, /name="premadeTemplate" value="coastal-rentals@1\.0\.4" data-template-name="Marea · Coastal Stays"/);
+  a.match(html, /name="premadeTemplate" value="independent-studio@2\.0\.10" data-template-name="Northline · Creative Studio"/);
+  a.match(html, /name="premadeTemplate" value="coastal-rentals@1\.0\.5" data-template-name="Marea · Coastal Stays"/);
+  a.doesNotMatch(html, /name="premadeTemplate" value="coastal-rentals@1\.0\.4"/);
   a.doesNotMatch(html, /name="premadeTemplate" value="independent-studio@2\.0\.8"/);
   a.doesNotMatch(html, /name="premadeTemplate" value="independent-studio@2\.0\.7"/);
   a.doesNotMatch(html, /name="premadeTemplate" value="independent-studio@1\.0\.0"/);
@@ -603,7 +695,7 @@ test("premade library includes the latest release of every curated site", async 
   const templates = await new FileSiteTemplateStore(
     resolve(process.cwd(), "premade-sites"),
   ).list();
-  const source = templates.find((template) => template.version === "2.0.9");
+  const source = templates.find((template) => template.version === "2.0.10");
   a.ok(source);
   const html = dashboardPage(
     { id: "user-1", email: "builder@example.test", name: "Builder" },
@@ -646,7 +738,7 @@ test("a Cloud curated site charges optimized template images to its owner's medi
     body: JSON.stringify({
       name: "Client Studio",
       templateId: "independent-studio",
-      templateVersion: "2.0.9",
+      templateVersion: "2.0.10",
     }),
   });
   a.equal(created.status, 201, await created.clone().text());
@@ -718,7 +810,7 @@ test("a Cloud curated site charges optimized template images to its owner's medi
   const dashboard = await request("/");
   const html = await dashboard.text();
   a.match(html, /Northline · Creative Studio/);
-  a.match(html, /name="premadeTemplate" value="independent-studio@2\.0\.9"/);
+  a.match(html, /name="premadeTemplate" value="independent-studio@2\.0\.10"/);
   a.doesNotMatch(html, /name="premadeTemplate" value="independent-studio@2\.0\.8"/);
   a.doesNotMatch(html, /name="premadeTemplate" value="independent-studio@2\.0\.7"/);
   a.doesNotMatch(html, /name="premadeTemplate" value="independent-studio@2\.0\.6"/);
@@ -732,12 +824,12 @@ test("a Cloud curated site charges optimized template images to its owner's medi
   a.doesNotMatch(html, /name="premadeTemplate" value="independent-studio@1\.0\.0"/);
   a.match(
     html,
-    /\/templates\/independent-studio\/2\.0\.9\/preview\/index\.html/,
+    /\/templates\/independent-studio\/2\.0\.10\/preview\/index\.html/,
   );
   a.match(html, /Blank site/);
 
   const preview = await request(
-    "/templates/independent-studio/2.0.9/preview/index.html",
+    "/templates/independent-studio/2.0.10/preview/index.html",
   );
   a.equal(preview.status, 200);
   a.match(preview.headers.get("content-security-policy") || "", /script-src/);
@@ -751,19 +843,19 @@ test("a Cloud curated site charges optimized template images to its owner's medi
   a.match(previewHtml, /font-size:clamp\(44px,5vw,64px\)/);
   a.match(previewHtml, /nl-disciplines-intro/);
   a.doesNotMatch(previewHtml, /Three connected disciplines/);
-  a.match(previewHtml, /border-radius:12px/);
+  a.match(previewHtml, /border-radius:var\(--pc-card-radius,12px\)/);
   a.doesNotMatch(previewHtml, /class="[^"]*\bnl-loop-card\b/);
   const packagedAsset = previewHtml.match(/src="(assets\/[^"]+\.webp)"/);
   a.ok(packagedAsset);
   const media = await request(
-    `/templates/independent-studio/2.0.9/preview/${packagedAsset[1]}`,
+    `/templates/independent-studio/2.0.10/preview/${packagedAsset[1]}`,
   );
   a.equal(media.status, 200);
   a.equal(media.headers.get("content-type"), "image/webp");
   a.match(media.headers.get("cache-control") || "", /immutable/);
   // Public immutable bytes may be fetched cross-origin (dashboard thumbnails); the page may not.
   a.equal(media.headers.get("access-control-allow-origin"), "*");
-  const previewPage = await request("/templates/independent-studio/2.0.9/preview/index.html");
+  const previewPage = await request("/templates/independent-studio/2.0.10/preview/index.html");
   a.equal(previewPage.headers.get("access-control-allow-origin"), null);
 
   const v207 = await request(
@@ -844,7 +936,7 @@ test("a failed concurrent template install waits for every asset and leaves no p
       name: "Rollback Studio",
       slug: "rollback-studio",
       templateId: "independent-studio",
-      templateVersion: "2.0.9",
+      templateVersion: "2.0.10",
     }),
   });
 
@@ -1236,48 +1328,44 @@ test("account settings shows profile, security, providers, and real free-plan us
   };
   await auth.ensureAuthUser("auth-1", "builder@example.test", "Builder");
 
+  /* A2: each account section is its own page in the account rail. */
   const response = await request("/account");
   a.equal(response.status, 200);
   const html = await response.text();
-  a.match(html, /<h1>Account settings<\/h1>/);
+  a.match(html, /<h1>Profile<\/h1>/);
   a.match(html, /action="\/account\/profile"/);
   a.match(html, /value="Builder"/);
   a.match(html, /value="builder@example\.test"/);
   a.match(html, /Email and password<\/strong><span>Connected/);
   a.match(html, /Google<\/strong><span>Connected/);
-  a.match(html, /action="\/account\/password"/);
-  a.match(html, /Current password/);
-  a.match(html, /Plan &amp; billing/);
-  a.match(html, /<h3 class="pc-plan-name">Current Plan: Free<\/h3>/);
-  a.match(html, /0 of 1 used/);
-  a.match(html, /1 owned site, drafts included/);
-  a.match(html, /0 KB of 100 MB/);
-  a.match(html, /Paid plans are not available yet/);
+  a.doesNotMatch(html, /action="\/account\/password"/, "security lives on its own page");
+  a.doesNotMatch(html, /role="tablist"|data-settings-tab/);
   a.match(html, /Joined <time datetime="2026-01-12T00:00:00.000Z" data-local="date">Jan 12, 2026<\/time>/, "a UTC date the browser rewrites in its own time zone");
-  a.match(html, /role="tablist" aria-label="Account settings"/);
-  a.match(html, /aria-label="Sites navigation"/);
+  a.match(html, /aria-label="Account navigation"/);
+  a.match(html, /<a href="\/account" aria-current="page">[\s\S]*?<span>Profile<\/span><\/a>/);
+  a.match(html, /<a class="pc-crumb" href="\/">Sites<\/a><span class="pc-crumbsep" aria-hidden="true">\/<\/span><span aria-current="page">Account<\/span>/);
   a.doesNotMatch(html, /\.pc-settings-section\{[^}]*border-bottom:1px solid/);
-  a.match(
-    html,
-    /role="tab" aria-controls="settings-panel-profile" data-settings-tab="profile" aria-selected="true" tabindex="0"/,
-  );
-  a.match(
-    html,
-    /role="tabpanel" aria-labelledby="settings-tab-security" tabindex="0" data-settings-panel="security"/,
-  );
-  a.match(html, /event\.key==='ArrowRight'/);
-  a.match(html, /panel\.hidden=panel\.dataset\.settingsPanel!==name/);
   a.match(
     html,
     /\.pc-settings-links\{margin-top:auto;padding-top:24px;border-top:1px solid var\(--pc-line\)\}/,
   );
+  a.match(html, /location\.replace\('\/account\?tab='\+legacy\)/, "old #security and #plan links still land on the right page");
 
-  const planResponse = await request("/account?tab=plan");
-  const planHtml = await planResponse.text();
-  a.match(
-    planHtml,
-    /data-settings-tab="plan" aria-selected="true" tabindex="0"/,
-  );
+  const security = await (await request("/account?tab=security")).text();
+  a.match(security, /<h1>Security<\/h1>/);
+  a.match(security, /action="\/account\/password"/);
+  a.match(security, /Current password/);
+  a.match(security, /<a href="\/account\?tab=security" aria-current="page">/);
+  a.doesNotMatch(security, /action="\/account\/profile"/);
+
+  const planHtml = await (await request("/account?tab=plan")).text();
+  a.match(planHtml, /<h1>Plan &amp; billing<\/h1>/);
+  a.match(planHtml, /<a href="\/account\?tab=plan" aria-current="page">[\s\S]*?<span>Billing<\/span><\/a>/);
+  a.match(planHtml, /<h3 class="pc-plan-name">Current Plan: Free<\/h3>/);
+  a.match(planHtml, /0 of 1 used/);
+  a.match(planHtml, /1 owned site, drafts included/);
+  a.match(planHtml, /0 KB of 100 MB/);
+  a.match(planHtml, /Paid plans are not available yet/);
 });
 
 test("account profile updates the local name and starts verified email change", async () => {
@@ -1755,7 +1843,7 @@ const posted = (body: Record<string, string>, headers: Record<string, string> = 
   body: new URLSearchParams(body),
 });
 
-test("a spoofed CF-Connecting-IP is ignored unless Cloudflare is trusted, and X-Forwarded-For is used", async () => {
+test("rate limits key on the hop the proxy wrote, not on addresses the caller typed", async () => {
   /* The sign-in source limit is 30 per 15 minutes. Each attempt uses a new address, so only
      the source limit can refuse one. */
   const attempts = async (
@@ -1774,22 +1862,35 @@ test("a spoofed CF-Connecting-IP is ignored unless Cloudflare is trusted, and X-
     }
     return locations;
   };
+  const limited = [...Array(30).fill("/"), "/sign-in?error=auth&next=%2F"];
+
   const untrusted = rig();
   const spoofed = await attempts(untrusted.request, (i) => ({
     "x-forwarded-for": "203.0.113.7",
     "cf-connecting-ip": `198.51.100.${i}`,
   }));
-  a.deepEqual(spoofed.slice(0, 30), Array(30).fill("/"));
-  a.equal(spoofed[30], "/sign-in?error=auth&next=%2F", "a new CF-Connecting-IP does not reset the limit");
-  const elsewhere = await attempts(untrusted.request, () => ({ "x-forwarded-for": "203.0.113.8, 10.0.0.1" }), 1);
-  a.deepEqual(elsewhere, ["/"], "the leftmost X-Forwarded-For is the source");
+  a.deepEqual(spoofed, limited, "a new CF-Connecting-IP does not reset the limit");
+
+  /* Cloudflare and LiteSpeed append after whatever the caller sent, so the caller owns the
+     left of the list and the proxy owns the right. */
+  const rotated = await attempts(untrusted.request, (i) => ({
+    "x-forwarded-for": `198.51.100.${i}, 203.0.113.8`,
+  }));
+  a.deepEqual(rotated, limited, "a new leftmost X-Forwarded-For does not reset the limit");
 
   const trusted = rig({ trustCloudflare: true });
   const viaCloudflare = await attempts(trusted.request, (i) => ({
-    "x-forwarded-for": "203.0.113.7",
+    "x-forwarded-for": `192.0.2.50, 162.158.1.${i % 2 + 1}`,
     "cf-connecting-ip": `198.51.100.${i}`,
   }));
-  a.deepEqual(viaCloudflare, Array(31).fill("/"), "behind Cloudflare its header is the client");
+  a.deepEqual(viaCloudflare, Array(31).fill("/"), "from a Cloudflare edge its header is the client");
+
+  /* The origin address is public: a caller who skips Cloudflare can send any CF-Connecting-IP. */
+  const aroundCloudflare = await attempts(trusted.request, (i) => ({
+    "x-forwarded-for": "203.0.113.9",
+    "cf-connecting-ip": `198.51.100.${i}`,
+  }));
+  a.deepEqual(aroundCloudflare, limited, "CF-Connecting-IP from a non-Cloudflare peer is ignored");
 
   /* No proxy header at all: the socket peer. */
   const direct = rig();
@@ -2073,7 +2174,7 @@ test("a Free account that already owns three sites keeps all of them and is only
   a.match(html, /3 of 1 owned sites/);
   a.match(html, /<h2>Site limit reached<\/h2>/);
   a.match(html, /The Free plan includes 1 site in total, including drafts\. Your existing sites stay available to edit and publish\./);
-  a.match(html, /<button class="pc-btn primary" type="button" disabled>Add new site<\/button>/);
+  a.match(html, /<button class="pc-btn primary" type="button" disabled aria-describedby="site-limit" title="You.ve used the 1 site on the Free plan\.">Add new site<\/button>/);
   a.doesNotMatch(html, /<dialog class="[^"\n]*\bpc-create-modal\b/);
 
   const json = await request("/api/sites", {
@@ -2102,4 +2203,29 @@ test("a Free account that already owns three sites keeps all of them and is only
     body: JSON.stringify({ doc: legacy[2].doc, version: legacy[2].version }),
   });
   a.equal(saved.status, 200, "an existing site over the allowance can still be saved");
+});
+
+test("relative edit times keep counting while a site page stays open", async () => {
+  /* Found on staging: "Last edited 4m ago" read the same ten minutes later. The server writes
+     the first text; the page recomputes it on load and every 30 seconds. */
+  // @ts-expect-error jsdom has no bundled declarations in this workspace.
+  const { JSDOM } = await import("jsdom");
+  const { request, accountAuth, auth } = rig({ publications: true });
+  accountAuth.current = { authUserId: "auth-1", email: "clock@example.test", name: "Clock" };
+  await auth.ensureAuthUser("auth-1", "clock@example.test", "Clock");
+  const created = await request("/api/sites", {
+    method: "POST", headers: { "content-type": "application/json" },
+    body: JSON.stringify({ name: "Clock", doc: doc() }),
+  });
+  a.equal(created.status, 201);
+  const html = await (await request("/")).text();
+  const tag = html.match(/<time datetime="([^"]+)" data-local="" data-relative title="[^"]*">Just now<\/time>/);
+  a.ok(tag, "a just-edited site renders a relative time the page can update");
+  // The same page, read three hours after it was rendered.
+  const later = new Date(Date.parse(tag[1]) - 3 * 3600 * 1000).toISOString();
+  const dom = new JSDOM(html.split(tag[1]).join(later), { runScripts: "dangerously", url: "http://admin.test/" });
+  try {
+    const shown = dom.window.document.querySelector("time[data-relative]")?.textContent;
+    a.equal(shown, "3h ago");
+  } finally { dom.window.close(); }
 });

@@ -119,6 +119,7 @@ input,select,textarea{font:inherit;color:inherit}
 /* Use available header space before truncating. Ellipsis belongs on the text
    flex items; applying it to their flex container silently clipped the page. */
 .docname b,.docname small{min-width:0;overflow:hidden;text-overflow:ellipsis}
+.docname b{font-weight:600}
 .docname small{flex-shrink:2;color:var(--rail-text-2);font-family:var(--label);font-size:var(--fs-2)}
 .spacer{flex:1}
 .topgroup{display:flex;align-items:center;gap:var(--sp-2);flex:0 0 auto}
@@ -132,12 +133,14 @@ input,select,textarea{font:inherit;color:inherit}
 .pc-first-edit small{color:var(--text-3);line-height:1.4}
 .pc-preview-state{display:flex;align-items:center;justify-content:space-between;gap:12px;min-height:32px;padding:8px 0;font-size:var(--fs-2);color:var(--text-2)}
 .pc-preview-state[hidden]{display:none}
+/* A loaded preview speaks for itself; the status stays for screen readers only. */
+.pc-preview-state.ready{position:absolute;width:1px;height:1px;min-height:0;padding:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap}
 #canvasPreviewState{position:absolute;bottom:12px;left:12px;right:12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r-md);padding:8px 12px;z-index:5}
 #canvasPreviewState.is-ready{position:absolute;width:1px;height:1px;min-height:0;padding:0;border:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;left:0;right:auto;bottom:0}
 .modebar .selectionCrumb{display:flex;align-items:center;gap:4px;min-width:0;max-width:100%;overflow-x:auto}
-.selectionCrumb button{flex-shrink:0;max-width:140px;overflow:hidden;text-overflow:ellipsis;padding:4px 6px;border-radius:var(--r-sm);font-size:var(--fs-1);color:var(--text-2)}
+.selectionCrumb button{flex-shrink:0;max-width:140px;overflow:hidden;white-space:nowrap;text-overflow:ellipsis;padding:4px 6px;border-radius:var(--r-sm);font-size:var(--fs-1);color:var(--text-2)}
 .selectionCrumb button:hover{background:var(--pc-hover-bg)}
-.selectionCrumb button[aria-current]{font-weight:600;color:var(--text)}
+.selectionCrumb button[aria-current]{font-weight:500;color:var(--text)}
 
 /* segmented controls on Ink — active state is a green underline, not a fill */
 .seg{display:flex;gap:var(--sp-1);align-items:center}
@@ -172,11 +175,15 @@ input,select,textarea{font:inherit;color:inherit}
 .topbar .iconbtn{color:var(--rail-text-2)}
 .topbar .iconbtn:hover{background:#ffffff0f;color:var(--rail-text)}
 .topbar .iconbtn:disabled:hover{background:none;color:var(--rail-text-2)}
+/* E3: one size and one corner for everything in the top bar. Site checks and Publish were 36 px
+   beside 32 px neighbours, and the icon buttons had 4 px corners against the text buttons' 8 px. */
+.topbar .iconbtn{border-radius:var(--r-md);flex:none}
+.topbar .btn{height:var(--ic-lg);min-height:var(--ic-lg)}
 
 /* button hierarchy, exactly the three chips from the brand board:
    dark / paper / green — green only for the committed action */
 .btn{
-  display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-4);
+  display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-4);text-decoration:none;
   min-height:var(--h-ctl);padding:var(--pc-control-padding);border-radius:var(--r-md);font-size:var(--fs-3);line-height:1.4;font-weight:500;
   background:var(--panel);border:1px solid var(--line-2);color:var(--text);
   transition:background .14s ease,border-color .14s ease,color .14s ease;
@@ -196,12 +203,21 @@ input,select,textarea{font:inherit;color:inherit}
    those sixteen also restated the `justify-content:center` .btn already sets. */
 .btn.block{width:100%}
 .btn.grow{flex:1}
-.btn.tiny{min-height:var(--h-row);padding:var(--pc-control-padding);font-size:var(--fs-3);border-radius:var(--r-pill)}
+.btn.tiny{min-height:var(--h-row);padding:var(--pc-control-padding);font-size:var(--fs-3);border-radius:var(--r-md)}
 .btn.danger{color:var(--danger);border-color:var(--line-2)}
 .btn.danger:not(:disabled):hover{background:var(--danger-soft);border-color:var(--danger)}
 .topbar .btn{background:transparent;border-color:var(--rail-line);color:var(--rail-text)}
 .topbar .btn.toolbarIcon{width:var(--ic-lg);height:var(--ic-lg);min-height:var(--ic-lg);padding:0}
 .topbar .toolbarIcon .actionLabel,.topbar .toolbarIcon .collapseLabel{display:none}
+/* E2: History and Preview say what they are; Client review and Live link live in the Share
+   menu, so their own buttons are capability sources and never drawn in the bar. */
+.topbar #historyBtn.toolbarIcon,.topbar #previewBtn.toolbarIcon{width:auto;padding:0 10px;gap:6px}
+.topbar #historyBtn .actionLabel,.topbar #previewBtn .collapseLabel{display:inline}
+.topActions #clientReviewBtn,.topActions #shareBtn{display:none}
+.shareMenuToggle{gap:6px;height:var(--ic-lg);min-height:var(--ic-lg);padding:0 8px 0 10px}
+.shareMenuToggle[hidden]{display:none}
+.shareMenuToggle .shareChevron{opacity:.7}
+.shareMenuToggle[aria-expanded="true"]{background:#ffffff12;border-color:#ffffff2e;color:var(--rail-text)}
 .topbar .btn:not(:disabled):hover{background:#ffffff12;border-color:#ffffff2e}
 /* The dark bar has to restate `color` for every variant that sets its own on
    hover. `.topbar .btn:hover` and `.btn.ghost:hover` are both three classes, so
@@ -233,6 +249,14 @@ input,select,textarea{font:inherit;color:inherit}
 @media(max-width:1380px){
   .topUtility .actionLabel,.topActions .collapseLabel{display:none}
   .topUtility .btn,.topActions .btn:has(.collapseLabel){width:var(--ic-lg);height:var(--ic-lg);min-height:var(--ic-lg);padding:0}
+  /* History, Preview and Share keep their words down to tablet width (E2). */
+  .topbar #historyBtn .actionLabel,.topbar #previewBtn .collapseLabel{display:inline}
+  .topbar #historyBtn.btn,.topbar #previewBtn.btn{width:auto;padding:0 10px}
+}
+@media(max-width:1023px){
+  .topbar #historyBtn .actionLabel,.topbar #previewBtn .collapseLabel,.shareMenuToggle .shareLabel{display:none}
+  .topbar #historyBtn.btn,.topbar #previewBtn.btn{width:var(--ic-lg);padding:0}
+  .shareMenuToggle{padding:0 6px}
 }
 @media(max-width:1160px){
   .saved{display:none}
@@ -251,13 +275,13 @@ input,select,textarea{font:inherit;color:inherit}
 .historyRow:last-child{border-bottom:0}
 .historyVersion{font-weight:600;color:var(--text)}
 .historyMeta{font-size:var(--fs-3);color:var(--text-2);min-width:0;overflow:hidden;text-overflow:ellipsis}
-.historyCurrent{font-family:var(--label);font-size:var(--fs-1);font-weight:600;color:var(--text-2);text-transform:uppercase;letter-spacing:.04em}
+.historyCurrent{font-family:var(--label);font-size:var(--fs-1);font-weight:500;color:var(--text-2);text-transform:uppercase;letter-spacing:.04em}
 .releaseLead{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:var(--sp-6);align-items:start;margin-bottom:var(--gap-2)}
 .releaseLead h3{font-size:var(--fs-5);line-height:1.25;margin:0 0 var(--sp-3);font-weight:600;letter-spacing:-.015em}
 .releaseLead p{max-width:66ch;margin:0;color:var(--text-2);font-size:var(--fs-3);line-height:1.6}
 .releaseState{
   display:inline-flex;align-items:center;gap:var(--sp-3);padding:5px 9px;border:1px solid var(--line-2);
-  border-radius:var(--r-pill);font:600 var(--fs-1)/1 var(--label);letter-spacing:.035em;text-transform:uppercase;white-space:nowrap
+  border-radius:var(--r-pill);font:500 var(--fs-1)/1 var(--label);letter-spacing:.035em;text-transform:uppercase;white-space:nowrap
 }
 .releaseState::before{content:"";width:7px;height:7px;border-radius:50%;background:var(--text-3)}
 .releaseState.live::before{background:var(--green)}
@@ -293,9 +317,16 @@ input,select,textarea{font:inherit;color:inherit}
 .rail button svg{transition:transform .14s ease}
 /* settles the settings item against the foot of the rail */
 .railgap{flex:1}
+/* K3: the Build and Manage groups are told apart by a divider, not 9 px capitals. */
+.railGroup{display:block;height:6px}
+.railGroup.manage{height:0;margin:8px 14px;border-top:1px solid var(--rail-line)}
 .rail button.on{color:var(--ink);background:var(--green)}
 .rail button.on:hover{color:var(--ink)}
-.rail .railAccount strong{width:29px;height:29px;border:1px solid rgba(246,244,236,.28);border-radius:50%;display:grid;place-items:center;color:var(--rail-text);font-family:var(--label);font-size:var(--fs-1);font-weight:600}
+/* While Media or Settings is open as a dialog, its rail item is the current one; the panel
+   behind keeps its own `on` and takes the highlight back when the dialog closes. */
+.rail button.rail-dialog{color:var(--ink);background:var(--green)}
+.rail:has(.rail-dialog) button.on:not(.rail-dialog){color:var(--rail-text-2);background:transparent}
+.rail .railAccount strong{width:29px;height:29px;border:1px solid rgba(246,244,236,.28);border-radius:50%;display:grid;place-items:center;color:var(--rail-text);font-family:var(--label);font-size:var(--fs-1);font-weight:500}
 .accountPop{position:fixed;left:70px;bottom:10px;width:224px;padding:10px;background:var(--panel);border:1px solid var(--line);box-shadow:0 14px 30px rgba(10,12,11,.22);z-index:80}
 .accountPop[hidden]{display:none}.accountPop p{margin:0 0 8px;padding:4px 6px 9px;border-bottom:1px solid var(--line);color:var(--text-2);font-family:var(--label);font-size:var(--fs-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.accountPop a,.accountPop button{width:100%;min-height:34px;padding:0 8px;display:flex;align-items:center;border-radius:var(--r-sm);color:var(--text);font-family:var(--label);font-size:var(--fs-3);text-decoration:none}.accountPop a:hover,.accountPop button:hover{background:var(--pc-hover-bg)}.accountPop form{margin:0}
 .moreToolsToggle{display:none}
@@ -309,7 +340,7 @@ input,select,textarea{font:inherit;color:inherit}
 .pc-quick-add-search{width:100%;box-sizing:border-box;margin:0 0 4px}
 .pc-quick-add .pc-menu-item.on{background:var(--pc-hover-bg)}
 .pc-quick-add-empty{padding:8px 10px;font-size:var(--fs-1);opacity:.7}
-.pc-quick-add-group{padding:8px 10px 4px;font-size:var(--fs-1);font-weight:600;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em}
+.pc-quick-add-group{padding:8px 10px 4px;font-size:var(--fs-1);font-weight:500;color:var(--text-3);text-transform:uppercase;letter-spacing:.04em}
 .moreToolsPop .pc-menu-item{
   width:100%;min-height:40px;padding:0 10px;display:flex;align-items:center;border-radius:var(--r-sm);
   color:var(--text);font-family:var(--label);font-size:var(--fs-3);text-align:left
@@ -341,7 +372,7 @@ body.preview .left,body.preview .right{display:none}
 .panelHead .panelHeadAction{
   margin-left:auto;height:28px;padding:0 9px;display:inline-flex;align-items:center;justify-content:center;gap:var(--sp-2);
   border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--panel);color:var(--text-2);
-  font:inherit;font-family:var(--label);font-size:var(--fs-2);font-weight:600;line-height:1;text-align:center;cursor:pointer;
+  font:inherit;font-family:var(--label);font-size:var(--fs-2);font-weight:500;line-height:1;text-align:center;cursor:pointer;
 }
 .panelHead .panelHeadAction:hover{border-color:var(--ink);color:var(--ink);background:var(--pc-hover-bg)}
 
@@ -403,10 +434,10 @@ body.content-only .s-hud [data-x=down]{display:none}
 
 /* ---- add palette ------------------------------------------------------- */
 .palette{padding:12px 14px 20px}
-.plabel{font-size:var(--fs-2);font-weight:600;color:var(--text-3);padding:14px 0 8px;letter-spacing:-.005em}
+.plabel{font-size:var(--fs-2);font-weight:500;color:var(--text-3);padding:14px 0 8px;letter-spacing:-.005em}
 .plabel:first-child{padding-top:2px}
 .pc-add-search{display:grid;gap:var(--gap-1);margin-bottom:var(--gap-2)}
-.pc-add-search>label,.pc-add-group>.plabel{font-size:var(--fs-2);font-weight:600;color:var(--text-2)}
+.pc-add-search>label,.pc-add-group>.plabel{font-size:var(--fs-2);font-weight:500;color:var(--text-2)}
 .pc-add-search>div{display:flex;align-items:center;gap:var(--sp-3);min-height:var(--h-ctl);padding:0 var(--sp-3);border:1px solid var(--line-2);border-radius:var(--r-md);background:var(--field);color:var(--text-2)}
 .pc-add-search>div:focus-within{background:var(--pc-focus-bg);color:var(--pc-focus-text)}
 .pc-add-search input{min-width:0;flex:1;width:100%;height:var(--h-ctl);border:0;background:transparent;font-size:var(--fs-3);color:var(--text);outline:0}
@@ -447,7 +478,7 @@ body.content-only .s-hud [data-x=down]{display:none}
 .brow:active{cursor:grabbing}
 .brow svg{color:var(--text-2);flex:0 0 auto}
 .brow .bn{flex:1;min-width:0;overflow:hidden}
-.brow .bn b{display:block;font-size:var(--fs-2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.brow .bn b{display:block;font-size:var(--fs-2);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .brow .bn small{display:block;color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* Four categories stay visible without forcing four labels into one narrow row. */
 .addSwitcher{
@@ -455,7 +486,7 @@ body.content-only .s-hud [data-x=down]{display:none}
   align-items:center;gap:var(--gap-2);padding:10px 14px;
   background:var(--panel);border-bottom:1px solid var(--line);
 }
-.pc-add-category-picker>label{font-size:var(--fs-2);font-weight:600;color:var(--text-2)}
+.pc-add-category-picker>label{font-size:var(--fs-2);font-weight:500;color:var(--text-2)}
 .pc-add-category-picker .ctl{min-width:0}
 .inspector-scope-actions{display:grid;gap:var(--gap-1);padding:10px 14px;border-bottom:1px solid var(--line)}
 .inspector-modified-filter{display:flex;align-items:center;gap:var(--gap-1);min-height:28px;color:var(--text-2);font-size:var(--fs-2)}
@@ -487,7 +518,7 @@ body.content-only .s-hud [data-x=down]{display:none}
   border:1px solid var(--line-2);border-radius:var(--r-md);background:var(--lift-bg);font-size:var(--fs-2);line-height:1.45}
 .lib-change{display:flex;flex-direction:column;gap:2px;padding:8px 0;border-top:1px solid var(--line)}
 .lib-head+.lib-change{border-top:0;padding-top:0}
-.lib-change b{font-size:var(--fs-2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lib-change b{font-size:var(--fs-2);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .lib-change small{color:var(--text-3);font-size:var(--fs-1)}
 .lib-res{display:flex;flex-wrap:wrap;gap:4px 14px;margin-top:6px}
 .lib-res label{display:flex;align-items:center;gap:6px;cursor:pointer;font-size:var(--fs-2)}
@@ -535,7 +566,7 @@ body.content-only .s-hud [data-x=down]{display:none}
 .templateFilters{display:flex;flex-wrap:wrap;gap:var(--sp-3)}
 .templateFilter{
   min-height:32px;padding:0 11px;border:1px solid var(--line-2);border-radius:var(--r-pill);
-  background:var(--panel);color:var(--text-2);font-family:var(--label);font-size:var(--fs-2);font-weight:600;
+  background:var(--panel);color:var(--text-2);font-family:var(--label);font-size:var(--fs-2);font-weight:500;
 }
 .templateFilter:hover{border-color:var(--ink);color:var(--text)}
 .templateFilter[aria-pressed="true"]{border-color:var(--ink);background:var(--pc-selection-bg);color:var(--pc-selection-text)}
@@ -565,7 +596,7 @@ body.content-only .s-hud [data-x=down]{display:none}
 .templateCardCopy>span{min-width:0}
 .tpl b{display:block;margin-bottom:4px;font-size:var(--fs-3);font-weight:600;color:var(--text)}
 .tpl small{display:block;font-family:var(--label);font-size:var(--fs-2);color:var(--text-3);line-height:1.45}
-.templateCategory{align-self:start;padding:3px 7px;border-radius:var(--r-pill);background:var(--field-2);color:var(--text-2);font-family:var(--label);font-size:var(--fs-1);font-weight:600;white-space:nowrap}
+.templateCategory{align-self:start;padding:3px 7px;border-radius:var(--r-pill);background:var(--field-2);color:var(--text-2);font-family:var(--label);font-size:var(--fs-1);font-weight:500;white-space:nowrap}
 .templateEmpty{padding:32px;border:1px dashed var(--line-2);border-radius:var(--r-md);text-align:center;color:var(--text-2)}
 .templateEmpty b{display:block;margin-bottom:5px;color:var(--text);font-size:var(--fs-4)}
 .templateEmpty span{font-family:var(--label);font-size:var(--fs-2)}
@@ -582,10 +613,11 @@ body.content-only .s-hud [data-x=down]{display:none}
 }
 .pitem:hover{background:var(--lift-bg);border-color:var(--lift-line)}
 .pitem:active{cursor:grabbing;transform:scale(.975)}
-.pitem svg{width:19px;height:19px;color:var(--text-2)}
+.pitem svg{width:20px;height:20px;color:var(--text-2)}
 .pitem span{font-size:var(--fs-2);font-weight:500;color:var(--text-2);text-align:center;line-height:1.25}
 .pitem:hover span,.pitem:hover svg{color:var(--text)}
 .hint{color:var(--text-3);padding:0;}
+.pc-asset-note{margin:-2px 0 var(--sp-3);font-size:var(--fs-1)}
 .hint b{color:var(--text-2);font-weight:600}
 
 /* ---- navigator --------------------------------------------------------- */
@@ -602,7 +634,7 @@ body.content-only .s-hud [data-x=down]{display:none}
 .lrow.region:hover{background:var(--pc-hover-bg)}
 .lrow.region.live{background:var(--pc-selection-bg);color:var(--pc-selection-text)}
 .lrow .badge{
-  font-family:var(--label);font-size:var(--fs-1);font-weight:600;letter-spacing:.04em;
+  font-family:var(--label);font-size:var(--fs-1);font-weight:500;letter-spacing:.04em;
   text-transform:uppercase;background:var(--green);color:var(--ink);
   padding:2px 6px;border-radius:var(--r-pill);
 }
@@ -668,7 +700,9 @@ body.pages-open #app>.main>.left,body.pages-open #app>.main>.stage,body.pages-op
 .pages-workspace-content{padding:28px 32px;overflow:auto;flex:1;min-height:0}
 .pages-search{--h-ctl:var(--pc-control-height);max-width:420px;display:grid;gap:var(--pc-field-label-gap);margin-bottom:24px}
 .pages-workspace .pagelist{padding:0 0 150px}
-.pages-list-head,.pages-workspace .pagerow{display:grid;grid-template-columns:minmax(180px,2fr) minmax(120px,1fr) 100px 122px 30px;gap:16px;align-items:center}
+.pages-list-head,.pages-workspace .pagerow{display:grid;grid-template-columns:minmax(180px,2fr) minmax(120px,1fr) 100px 32px 30px;gap:16px;align-items:center}
+.pages-list-head>span:nth-child(4){grid-column:span 2;text-align:right}
+.pages-workspace .page-settings{width:32px;height:32px;border-radius:var(--r-md);color:var(--text-2)}.pages-workspace .page-settings:hover{background:var(--pc-hover-bg);color:var(--text)}
 .pages-list-head{padding:var(--pc-table-head-padding);color:var(--text-2);border-bottom:1px solid var(--line)}
 .pages-workspace .pagerow{border:0;border-bottom:1px solid var(--line);border-radius:0;margin:0;padding:var(--pc-table-cell-padding)}
 .pages-workspace .pagerow-main{align-items:center;gap:var(--pc-table-icon-gap);padding:0;min-height:var(--pc-control-row)}
@@ -681,8 +715,8 @@ body.pages-open #app>.main>.left,body.pages-open #app>.main>.stage,body.pages-op
 .page-settings-context{padding:12px}
 .modebar>.page-switcher{padding:0 6px;max-width:240px;min-width:0;display:flex;align-items:center;gap:4px}
 .page-switcher>select,.page-switcher>.pc-custom-select-trigger{width:200px;max-width:100%;min-width:0;min-height:30px;height:30px;padding:var(--pc-control-padding);border:0;background:transparent;font-size:var(--fs-2)}
-@media(max-width:1050px){.pages-workspace-head{padding:20px}.pages-workspace-content{padding:20px}.pages-list-head,.pages-workspace .pagerow{grid-template-columns:minmax(150px,2fr) minmax(100px,1fr) 116px 28px;gap:12px}.pages-list-head>span:nth-child(3),.pages-workspace .page-kind{display:none}.modebar>.page-switcher{max-width:190px}}
-@media(max-width:700px){.pages-workspace-head{align-items:flex-start;flex-wrap:wrap}.pages-list-head{display:none}.pages-workspace .pagerow{grid-template-columns:minmax(0,1fr) 116px 28px}.pages-workspace .page-path{grid-column:1;grid-row:2}.pages-workspace .pagerow>.btn{grid-column:2;grid-row:1 / span 2}.pages-workspace .page-actions{grid-column:3;grid-row:1 / span 2}}
+@media(max-width:1050px){.pages-workspace-head{padding:20px}.pages-workspace-content{padding:20px}.pages-list-head,.pages-workspace .pagerow{grid-template-columns:minmax(150px,2fr) minmax(100px,1fr) 32px 28px;gap:12px}.pages-list-head>span:nth-child(3),.pages-workspace .page-kind{display:none}.modebar>.page-switcher{max-width:190px}}
+@media(max-width:700px){.pages-workspace-head{align-items:flex-start;flex-wrap:wrap}.pages-list-head{display:none}.pages-workspace .pagerow{grid-template-columns:minmax(0,1fr) 32px 28px}.pages-workspace .page-path{grid-column:1;grid-row:2}.pages-workspace .pagerow>.page-settings{grid-column:2;grid-row:1 / span 2}.pages-workspace .page-actions{grid-column:3;grid-row:1 / span 2}}
 
 /* ---- canvas ------------------------------------------------------------ */
 .stage{
@@ -710,8 +744,8 @@ body.preview .frameWrap{border-radius:0;box-shadow:none}
 /* the zoom readout doubles as its control */
 .dim select{
   appearance:none;border:0;background:none;cursor:pointer;padding:var(--pc-control-padding);padding-right:calc(var(--pc-control-padding-x) + 14px);margin:0;
-  font-family:var(--label);font-size:var(--fs-2);font-weight:600;color:var(--text);
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4.5L6 8.5l4-4' stroke='%236f7771' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  font-family:var(--label);font-size:var(--fs-2);font-weight:500;color:var(--text);
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4L6 8l4-4' stroke='%236f7771' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   background-repeat:no-repeat;background-position:right center;background-size:9px 9px;
 }
 .dim .sep{width:1px;height:13px;background:var(--line-2);flex:0 0 1px}
@@ -747,7 +781,7 @@ body.preview .modebar{display:none}
   padding:5px 10px;border-radius:var(--r-pill);background:var(--panel);border:1px solid var(--line);
   box-shadow:var(--shadow);font-family:var(--label);font-size:var(--fs-2);font-weight:500;color:var(--text-2);white-space:nowrap;
 }
-.dim b{color:var(--text);font-weight:600;white-space:nowrap}
+.dim b{color:var(--text);font-weight:500;white-space:nowrap}
 .dim>.pc-custom-select-trigger{
   width:auto;min-height:0;padding:var(--pc-control-padding);gap:var(--sp-2);border-color:transparent;background:transparent;
 }
@@ -846,7 +880,7 @@ body.preview .dim{display:none}
 textarea.ctl{resize:vertical;min-height:66px;font-size:var(--fs-3);line-height:1.55}
 select.ctl{
   appearance:none;cursor:pointer;padding-right:calc(var(--pc-control-padding-x) + 20px);
-  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4.5L6 8.5l4-4' stroke='%236f7771' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
+  background-image:url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='12' height='12' viewBox='0 0 12 12'><path d='M2 4L6 8l4-4' stroke='%236f7771' stroke-width='1.6' fill='none' stroke-linecap='round' stroke-linejoin='round'/></svg>");
   background-repeat:no-repeat;background-position:right var(--pc-control-padding-x) center;background-size:11px 11px;
 }
 /* two equal columns, wherever they appear — .pgrid was the same rule under another name */
@@ -876,12 +910,23 @@ select.ctl{
   font-family:var(--label);font-size:var(--fs-1);letter-spacing:.02em;color:var(--text-3);
   padding-left:4px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
-.boxctl-sides{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--gap-1)}
+/* I4: one row per property. Two axis fields (↕ ↔) when opposite sides match, four side
+   fields (T R B L) when they differ; then the link toggle and the unit. It was a 2×2 grid
+   of labelled sides plus a Unit row, about 230 px for each property. */
+.boxctl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr)) 28px 58px;gap:var(--sp-2);align-items:end}
+.boxctl.split{grid-template-columns:repeat(4,minmax(0,1fr)) 28px 58px}
+.boxctl-axis{display:grid;grid-template-columns:14px minmax(0,1fr);align-items:center;gap:4px;min-width:0}
+.boxctl-axis>span{display:grid;place-items:center;color:var(--text-3)}
 .boxctl-side{display:grid;gap:3px;min-width:0}
-.boxctl-side>span,.boxctl-unit>span{font-family:var(--label);font-size:var(--fs-1);letter-spacing:.02em;color:var(--text-3)}
-.boxctl-side>.ctl{width:100%;min-width:0}
-.boxctl-unit{display:grid;grid-template-columns:minmax(0,1fr) 88px;align-items:center;gap:var(--gap-1);margin-top:var(--gap-1)}
-.boxctl-unit>.ctl,.boxctl-unit>.pc-custom-select-trigger{width:100%;min-width:0}
+.boxctl-side>span{font-family:var(--label);font-size:var(--fs-1);letter-spacing:.04em;color:var(--text-3);text-align:center}
+.boxctl-axis>.ctl,.boxctl-side>.ctl{width:100%;min-width:0;text-align:center;font-variant-numeric:tabular-nums;padding-inline:4px;-moz-appearance:textfield;appearance:textfield}
+/* The side fields are narrow, so the browser's number arrows would hide the value; arrow keys
+   still step it. */
+.boxctl .ctl::-webkit-inner-spin-button,.boxctl .ctl::-webkit-outer-spin-button{-webkit-appearance:none;margin:0}
+.boxctl-link{display:grid;place-items:center;width:28px;height:var(--h-ctl);border:1px solid var(--line-2);border-radius:var(--r-sm);background:var(--panel);color:var(--text-3)}
+.boxctl-link:hover{background:var(--lift-bg);border-color:var(--lift-line);color:var(--text)}
+.boxctl-link.on{background:var(--pc-selection-bg);border-color:var(--ink);color:var(--text)}
+.boxctl>.boxctl-unit,.boxctl>.pc-custom-select-trigger{width:100%;min-width:0}
 .unit{display:flex;gap:0}
 .unit input{
   flex:1;min-width:0;border-top-right-radius:0;border-bottom-right-radius:0;
@@ -926,7 +971,7 @@ select.ctl{
 }
 .cp>*{flex-shrink:0}
 .cp-modes{display:grid;grid-template-columns:1fr 1fr;padding:3px;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--field)}
-.cp-modes button{padding:5px 8px;border-radius:3px;font:var(--pc-type-label);color:var(--text-3)}
+.cp-modes button{padding:5px 8px;border-radius:var(--r-sm);font:var(--pc-type-label);color:var(--text-3)}
 .cp-modes button:hover{color:var(--text);background:var(--panel)}
 .cp-modes button.on{color:var(--pc-selection-text);background:var(--pc-selection-bg)}
 .cp-gradient{display:flex;flex-direction:column;gap:var(--sp-3)}
@@ -997,7 +1042,18 @@ select.ctl{
 .clr .x,.tgx{width:var(--ic-md);flex:0 0 var(--ic-md);height:var(--h-ctl);color:var(--text-3);border-radius:var(--r-sm);display:grid;place-items:center}
 .clr .x:hover{background:var(--risk-bg);color:var(--risk-fg)}
 .pick{display:flex;gap:var(--sp-2);background:var(--field);border:1px solid var(--line);border-radius:var(--r-sm);padding:3px}
-.pick button{flex:1;padding:6px 2px;border-radius:3px;color:var(--text-3);display:grid;place-items:center;font-size:var(--fs-2);font-weight:500}
+/* I10: focal point. The whole photo, the part the frame keeps, and a dot to drag. */
+.pc-focal{display:grid;gap:var(--gap-1)}
+.pc-focal-pad{position:relative;overflow:hidden;border:1px solid var(--line);border-radius:var(--r-md);background:var(--field);cursor:crosshair;touch-action:none;user-select:none;line-height:0;min-height:64px}
+.pc-focal-pad.is-locked{cursor:default;opacity:var(--dim)}
+.pc-focal-pad img{display:block;width:100%;height:auto;max-height:240px;object-fit:contain;pointer-events:none}
+.pc-focal-empty{display:grid;place-items:center;min-height:64px;line-height:1.4;font-size:var(--fs-2);color:var(--text-3)}
+.pc-focal-kept{position:absolute;border:1.5px dashed #fff;box-shadow:0 0 0 999px rgba(0,0,0,.38);pointer-events:none}
+.pc-focal-dot{position:absolute;width:22px;height:22px;margin:-11px 0 0 -11px;border-radius:50%;border:2px solid #fff;background:rgba(183,243,74,.4);box-shadow:0 0 0 1px rgba(0,0,0,.5),0 2px 6px rgba(0,0,0,.35);cursor:grab}
+.pc-focal-dot:focus-visible{outline:2px solid var(--ink);outline-offset:2px}
+.pc-focal-row{display:flex;align-items:center;justify-content:space-between;gap:var(--gap-2);font-size:var(--fs-2);color:var(--text-2)}
+.pc-focal-value{font-variant-numeric:tabular-nums;color:var(--text)}
+.pick button{flex:1;padding:6px 2px;border-radius:var(--r-sm);color:var(--text-3);display:grid;place-items:center;font-size:var(--fs-2);font-weight:500}
 .pick button svg{width:13px;height:13px}
 .pick button:hover{color:var(--text);background:var(--panel)}
 .pick button.on{background:var(--pc-selection-bg);color:var(--pc-selection-text)}
@@ -1006,7 +1062,7 @@ select.ctl{
   content:"";position:absolute;right:4px;top:4px;width:4px;height:4px;border-radius:50%;background:var(--green);
 }
 .borderpick button.on.set::after{background:var(--pc-selection-text)}
-.borderctl>.f{margin-bottom:var(--gap-3)}
+.borderctl>.f{margin-bottom:var(--gap-2)} /* K2: the field step, like every other field */
 .sw-tog{
   width:36px;height:20px;flex:0 0 36px;border-radius:var(--r-pill);background:var(--line-2);
   border:none;position:relative;transition:background .16s;
@@ -1034,7 +1090,12 @@ select.ctl{
   overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
 }
 .tg:hover{background:var(--lift-bg);border-color:var(--lift-line)}
-.tg.on{background:var(--ink);border-color:var(--ink);color:var(--paper);font-weight:600}
+/* A styling target is one choice among several (this element or a class), so it reads as a
+   radio row: a ring that fills on the chosen target, with the selection tint other choices use.
+   It was a solid black bar that looked like a heading (I5). */
+.tg::before{content:"";flex:0 0 auto;width:10px;height:10px;margin-right:8px;border-radius:50%;border:1.5px solid var(--text-3);box-sizing:border-box}
+.tg.on{background:var(--pc-selection-bg);border-color:var(--ink);color:var(--text);font-weight:500}
+.tg.on::before{border:3px solid var(--ink);background:var(--green)}
 .tgrow small{font-family:var(--label);font-size:var(--fs-1);color:var(--text-3);flex:0 0 auto}
 .tgx:hover{background:var(--risk-bg);color:var(--risk-fg)}
 .lay{display:grid;grid-template-columns:repeat(3,1fr);gap:var(--sp-3);margin-top:var(--gap-1)}
@@ -1052,6 +1113,16 @@ select.ctl{
 .tok.on{box-shadow:0 0 0 2px var(--panel),0 0 0 4px var(--green)}
 .tok.add{display:grid;place-items:center;background:var(--field);color:var(--text-3);border-style:dashed}
 .tok.add:hover{color:var(--text);border-color:var(--text-3)}
+/* Colour tokens are named, so two dark greens can be told apart without hovering (I8). */
+.toks.named{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:var(--sp-1) var(--sp-3)}
+.tokname{display:flex;align-items:center;gap:6px;min-width:0;height:24px;padding:0 6px 0 2px;border:1px solid transparent;border-radius:var(--r-sm);background:none;cursor:pointer;text-align:left;font-size:var(--fs-1);color:var(--text-2)}
+.tokname:hover{background:var(--lift-bg);color:var(--text)}
+.tokname .tok{flex:0 0 auto;width:18px;height:18px;pointer-events:none}
+.tokname:hover .tok{transform:none}
+.tokname span{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tokname.on{border-color:var(--ink);background:var(--pc-selection-bg);color:var(--text);font-weight:600}
+.tokname.on .tok{box-shadow:none}
+.tokname.add{color:var(--text-3)}
 /* A colour field looks the same whether it holds a literal or a token: same
    chrome as `.clr .hex`, down to the padding and border, so a column of colour
    fields reads as one control in two states. The linked state used to be a solid
@@ -1069,7 +1140,7 @@ select.ctl{
   padding:20px 12px;border:1px dashed var(--line-2);border-radius:var(--r-md);
   background:var(--field);cursor:pointer;text-align:center;transition:border-color .14s,background .14s;
 }
-.imgdrop b{font-size:var(--fs-2);font-weight:600;color:var(--text-2)}
+.imgdrop b{font-size:var(--fs-2);font-weight:500;color:var(--text-2)}
 .imgdrop span{color:var(--text-3)}
 .imgdrop:hover,.imgdrop.over{border-color:var(--ink);background:var(--panel)}
 .imgdrop.over{border-style:solid}
@@ -1079,7 +1150,7 @@ select.ctl{
 }
 .imgset img{width:38px;height:38px;flex:0 0 38px;border-radius:var(--r-sm);object-fit:cover;background:var(--field-2)}
 .imgset .an{flex:1;min-width:0}
-.imgset .an b{display:block;font-size:var(--fs-2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.imgset .an b{display:block;font-size:var(--fs-2);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .imgset .an small{color:var(--text-3)}
 .imgset.missing{border-color:#a8402f55;background:#a8402f0a}
 .imgset.missing .an b{color:var(--danger)}
@@ -1137,7 +1208,7 @@ select.ctl{
 #inspector-panel .f-inline>.pc-custom-select-trigger{font-size:var(--fs-2)}
 .repeater-long{display:block;font-size:var(--fs-2);color:var(--text-2)}
 .repeater-long>span{display:block;margin-bottom:6px}
-#inspector-panel .f-inline{--h-ctl:var(--pc-control-row);display:grid;grid-template-columns:minmax(90px,.8fr) minmax(0,1fr);align-items:center;gap:6px 10px}
+#inspector-panel .f-inline{display:grid;grid-template-columns:minmax(90px,.8fr) minmax(0,1fr);align-items:center;gap:6px 10px}
 #inspector-panel .f-inline>label{margin:0;gap:4px}
 #inspector-panel .f-inline>label .rsp,#inspector-panel .f-inline>label .bnd,#inspector-panel .f-inline>label .rst{flex-shrink:0}
 #inspector-panel .f-inline>label~*{min-width:0}
@@ -1191,7 +1262,7 @@ select.ctl{
 .navitem .x:hover{background:var(--risk-bg);color:var(--risk-fg)}
 .navitem-main>span{min-width:0;flex:1}
 .navitem-main b,.navitem-main small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.navitem-main b{font-size:var(--fs-2);font-weight:600}
+.navitem-main b{font-size:var(--fs-2);font-weight:500}
 .navitem-main small{color:var(--text-3);margin-top:1px}
 .navitem-main>svg{flex:0 0 auto;color:var(--text-3);transition:transform .12s}
 .navitem.on .navitem-main>svg{transform:rotate(180deg)}
@@ -1268,8 +1339,18 @@ body.dragging{cursor:grabbing !important;user-select:none}
 }
 
 /* Site settings retain the builder shell and separate everyday controls from code. */
-.mask:has(.project-settings){inset:52px 0 0 var(--pc-rail-width);padding:0;background:var(--panel);backdrop-filter:none}
-.project-settings{max-width:none;width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}
+.mask:has(#modalBox.workspace){inset:52px 0 0 var(--pc-rail-width);padding:0;background:var(--panel);backdrop-filter:none}
+#modalBox.workspace{max-width:none;width:100%;height:100%;max-height:none;border-radius:0;box-shadow:none}
+/* E4: Settings and the rail's Media library are workspaces like Pages: the same header,
+   title size and Back to builder, beside a rail that stays usable. */
+#modalBox.workspace>.mh{padding:24px 32px;border-bottom:1px solid var(--line)}
+#modalBox.workspace #mTitle{font-size:22px;line-height:1.3;font-weight:600}
+#mClose .mCloseLabel{display:none}
+#modalBox.workspace #mClose svg{display:none}
+#modalBox.workspace #mClose .mCloseLabel{display:inline}
+/* The shared dialog close is a 32px square; as Back to builder it is a normal button. */
+#modalBox.workspace #mClose{display:inline-flex;align-items:center;flex:none;width:auto;height:auto;min-width:0;min-height:var(--h-ctl);padding:var(--pc-control-padding);white-space:nowrap;border:1px solid var(--line-2);border-radius:var(--r-md);background:var(--panel);color:var(--text);font-size:var(--fs-3);font-weight:500;line-height:1.4}
+#modalBox.workspace #mClose:hover{background:var(--lift-bg);border-color:var(--lift-line)}
 .project-settings #mBody{padding:0;overflow:hidden;flex:1;min-height:0;display:flex}
 .settings-layout{display:flex;flex:1;min-width:0;min-height:0}
 .settings-nav{width:184px;flex:0 0 184px;border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;gap:4px}
@@ -1335,7 +1416,7 @@ body.dragging{cursor:grabbing !important;user-select:none}
 .cmst tr.isdraft td{opacity:.5}
 .cmst tr.isdraft td:has(input[type="checkbox"]){opacity:1}
 .cmst th{
-  text-align:left;padding:0 8px 8px 0;font-family:var(--label);font-size:var(--fs-1);font-weight:600;
+  text-align:left;padding:0 8px 8px 0;font-family:var(--label);font-size:var(--fs-1);font-weight:500;
   color:var(--text-3);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
 }
 .cmst th:last-child{padding-right:0}
@@ -1404,7 +1485,7 @@ body.dragging{cursor:grabbing !important;user-select:none}
   background-size:10px 10px;background-position:0 0,5px 5px;
 }
 .mthumb img{width:100%;height:100%;object-fit:contain;display:block}
-.mname{font-size:var(--fs-2);font-weight:600;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.mname{font-size:var(--fs-2);font-weight:500;color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .msub{font-family:var(--label);font-size:var(--fs-1);color:var(--text-3);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 /* sibling of the card inside .mitem, not a descendant of it */
 .mitem .mdel{
@@ -1429,7 +1510,7 @@ body.dragging{cursor:grabbing !important;user-select:none}
 .xtra{border-top:1px solid var(--line);margin-top:var(--gap-3);padding-top:var(--gap-3)}
 .xtra+.xtra{margin-top:var(--gap-2)}
 .xlab{
-  font-family:var(--label);font-size:var(--fs-1);font-weight:600;letter-spacing:.05em;
+  font-family:var(--label);font-size:var(--fs-1);font-weight:500;letter-spacing:.05em;
   text-transform:uppercase;color:var(--text-3);margin-bottom:var(--gap-1);
 }
 .xrow{display:flex;flex-wrap:wrap;gap:var(--gap-1);align-items:center}
@@ -1448,7 +1529,7 @@ body.dragging{cursor:grabbing !important;user-select:none}
 .hitrow .hf{font-family:var(--label);font-size:var(--fs-1);color:var(--text-3);white-space:nowrap}
 .hitrow .hs{font-size:var(--fs-2);color:var(--text-2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .hitrow .hc{
-  font-family:var(--label);font-size:var(--fs-1);font-weight:600;color:var(--text-2);
+  font-family:var(--label);font-size:var(--fs-1);font-weight:500;color:var(--text-2);
   background:var(--field-2);border-radius:var(--r-pill);padding:2px 7px;white-space:nowrap;
 }
 pre.code{
@@ -1480,8 +1561,12 @@ pre.code{
 .review .go{flex:0 0 auto;padding:3px 10px;border-radius:var(--r-pill);border:1px solid var(--line-2);font-size:var(--fs-2);background:var(--panel)}
 .review .go:hover{background:var(--lift-bg);border-color:var(--lift-line)}
 .review-group{border-top:1px solid var(--line)}
-.review-group>summary{display:list-item;list-style:disclosure-closed inside;padding:12px 14px;cursor:pointer;font:var(--pc-type-label);color:var(--text)}
-.review-group[open]>summary{list-style-type:disclosure-open}
+/* The same chevron as the inspector's groups (.gh): pointing right closed, down open. */
+.review-group>summary{display:flex;align-items:center;gap:var(--sp-4);list-style:none;padding:12px 14px;cursor:pointer;font:var(--pc-type-label);color:var(--text)}
+.review-group>summary::-webkit-details-marker{display:none}
+.review-group>summary::before{content:'';flex:0 0 auto;width:5px;height:5px;margin:0 2px;border:solid var(--text-3);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .12s}
+.review-group[open]>summary::before{transform:translateY(-2px) rotate(45deg)}
+.review-group>summary .review-count{margin-left:auto}
 .review-group>summary:hover{background:var(--field)}
 .review-group-name{font-weight:600;overflow-wrap:anywhere}
 .review-count{float:right;margin-left:12px;font-size:var(--fs-1);color:var(--text-2);font-weight:400;text-align:right}
@@ -1495,7 +1580,10 @@ pre.code{
 .publication-change-list li{align-items:center}
 .publication-change-list .msg>b{display:block;color:var(--text);font-weight:500}
 .review-affected{margin-top:6px}
-.review-affected>summary{cursor:pointer;color:var(--text-2);font-size:var(--fs-2)}
+.review-affected>summary{display:inline-flex;align-items:center;gap:8px;list-style:none;cursor:pointer;color:var(--text-2);font-size:var(--fs-2)}
+.review-affected>summary::-webkit-details-marker{display:none}
+.review-affected>summary::before{content:'';width:5px;height:5px;margin:0 2px;border:solid var(--text-3);border-width:0 1.5px 1.5px 0;transform:rotate(-45deg);transition:transform .12s}
+.review-affected[open]>summary::before{transform:translateY(-2px) rotate(45deg)}
 .review-page-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}
 .review-page-links .btn{font-size:var(--fs-2);min-height:28px;height:auto;max-width:100%;white-space:normal;text-align:left;overflow-wrap:anywhere}
 @media(max-width:559px){
@@ -1542,7 +1630,7 @@ body.preview #canvasFocusBtn{display:none}
 @media(max-width:767px){
   .topbar{gap:var(--sp-2);padding-right:6px}
   .brand{padding-inline:8px}
-  .docname,.topUtility,.topTools,#clientReviewBtn,#shareBtn{display:none}
+  .docname,.topUtility,.topTools,#clientReviewBtn,#shareBtn,.shareMenuToggle{display:none!important}
   .moreToolsToggle{display:grid}
   #devSeg{padding:2px}
   #devSeg button{width:30px;height:28px}
@@ -1553,6 +1641,8 @@ body.preview #canvasFocusBtn{display:none}
   .rail{width:48px;flex-basis:48px}
   .rail button{height:49px}
   .rail button span{display:none}
+  .railGroup{display:none}
+  .railGroup.manage{display:block;height:0;padding:0;margin:4px 8px;font-size:0}
   .left,.right{
     position:absolute;top:0;bottom:0;z-index:28;box-shadow:var(--shadow-lg);
     max-width:calc(100vw - 48px)
@@ -1584,7 +1674,7 @@ body.preview #canvasFocusBtn{display:none}
   content:"";position:absolute;right:4px;top:4px;width:4px;height:4px;border-radius:50%;background:var(--green);
 }
 .borderpick button.on.set::after{background:var(--pc-selection-text)}
-.borderctl>.f{margin-bottom:var(--gap-3)}
+.borderctl>.f{margin-bottom:var(--gap-2)} /* K2: the field step, like every other field */
 body.submissions-loading::after{content:"Loading submissions…";position:fixed;inset:52px 0 0 var(--pc-rail-width);display:grid;place-items:center;background:var(--panel);color:var(--text-2);z-index:20;pointer-events:none}
 #submissions-workspace[hidden]{display:none}
 #submissions-workspace{flex:1;min-width:0;min-height:0;border:0;background:var(--panel)}
@@ -1595,18 +1685,18 @@ body:not(.proposals-open) #proposals-workspace-host,#proposals-workspace-host:em
 #proposals-workspace-host{flex:1;min-width:0;min-height:0}
 body.proposals-open #app>.main>.left,body.proposals-open #app>.main>.stage,body.proposals-open #app>.main>.right,body.proposals-open #cms-workspace-host{display:none}
 #leftRail button{position:relative}
-#leftRail .rail-badge{position:absolute;top:7px;right:calc(50% - 20px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--green);color:var(--on-green);font-size:var(--fs-1);font-weight:700;line-height:16px;text-align:center}
+#leftRail .rail-badge{position:absolute;top:7px;right:calc(50% - 20px);min-width:16px;height:16px;padding:0 4px;border-radius:8px;background:var(--green);color:var(--on-green);font-size:var(--fs-1);font-weight:500;line-height:16px;text-align:center}
 #leftRail .rail-badge[hidden]{display:none}
 .pw{height:100%;min-height:0;display:flex;flex-direction:column;background:var(--panel);color:var(--text);font-size:var(--fs-3)}
-.pw-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp-5);padding:18px 24px;border-bottom:1px solid var(--line)}
-.pw-head h1{margin:0;font-size:1.35rem;letter-spacing:-.02em}.pw-head p{margin:4px 0 0;color:var(--text-3);font-size:var(--fs-2)}
+.pw :is(b,strong){font-weight:600}
 .pw-head-actions{display:flex;gap:var(--sp-3);flex-wrap:wrap;justify-content:flex-end}
+/* E6: Proposals shares the workspace header (shared/workspace-styles.js); only its action group is local. */
 .pw-empty{margin:0;padding:28px 24px;max-width:70ch;color:var(--text-2);line-height:1.55}.pw-empty p{margin:0 0 14px}
 .pw-main{flex:1;min-height:0;display:grid;grid-template-columns:260px minmax(0,1fr)}
 .pw-list{border-right:1px solid var(--line);overflow:auto;padding:8px}
 .pw-item{width:100%;display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;align-items:center;padding:10px;border:1px solid transparent;border-radius:var(--r-md);background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer}
 .pw-item:hover{background:var(--pc-hover-bg)}.pw-item.on{border-color:var(--line-2);background:var(--lift-bg)}
-.pw-item b{font-size:var(--fs-2);font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pw-item small{grid-column:1;color:var(--text-3);font-size:var(--fs-1)}.pw-item .pw-chip{grid-column:2;grid-row:1/3}
+.pw-item b{font-size:var(--fs-2);font-weight:500;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.pw-item small{grid-column:1;color:var(--text-3);font-size:var(--fs-1)}.pw-item .pw-chip{grid-column:2;grid-row:1/3}
 .pw-chip{display:inline-flex;align-items:center;gap:5px;font-size:var(--fs-1);color:var(--text-2);white-space:nowrap}.pw-chip:before{content:"";width:7px;height:7px;border-radius:50%;background:#d18a32}.pw-chip.applied:before{background:#5d8f1f}.pw-chip.declined:before{background:#a3a9a4}
 .pw-detail{min-width:0;min-height:0;display:flex;flex-direction:column}
 .pw-detail-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--sp-5);padding:16px 20px;border-bottom:1px solid var(--line)}
@@ -1616,9 +1706,9 @@ body.proposals-open #app>.main>.left,body.proposals-open #app>.main>.stage,body.
 .pw-body{flex:1;min-height:0;display:grid;grid-template-columns:minmax(280px,.9fr) minmax(0,1.1fr)}
 .pw-changes{margin:0;padding:12px 20px;list-style:none;overflow:auto;border-right:1px solid var(--line)}
 .pw-change{padding:12px 0;border-bottom:1px solid var(--line)}.pw-change:last-child{border-bottom:0}.pw-change.off{opacity:.7}
-.pw-change-head{display:flex;align-items:center;gap:7px}.pw-change-head svg{color:var(--text-3);flex:0 0 auto}.pw-change-head b{font-size:var(--fs-2);font-weight:600}
+.pw-change-head{display:flex;align-items:center;gap:7px}.pw-change-head svg{color:var(--text-3);flex:0 0 auto}.pw-change-head b{font-size:var(--fs-2);font-weight:500}
 .pw-diff{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:8px}.pw-diff>div{min-width:0;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-md)}.pw-diff>div+div{border-color:#9fc96b;background:#f4faef}
-.pw-side{display:block;margin-bottom:4px;color:var(--text-3);font-size:var(--fs-1);font-weight:600}
+.pw-side{display:block;margin-bottom:4px;color:var(--text-3);font-size:var(--fs-1);font-weight:500}
 .pw-text{display:block;font-size:var(--fs-2);line-height:1.45;overflow-wrap:anywhere;max-height:9em;overflow:auto}.pw-none{color:var(--text-3);font-size:var(--fs-2);font-style:italic}
 .pw-pic{display:block;max-width:100%;max-height:96px;border-radius:4px;object-fit:contain;background:var(--line)}
 .pw-values{display:grid;gap:4px;margin:8px 0 0}.pw-values>div{display:grid;grid-template-columns:120px minmax(0,1fr);gap:8px}.pw-values dt{color:var(--text-3);font-size:var(--fs-1)}.pw-values dd{margin:0;font-size:var(--fs-2);overflow-wrap:anywhere}
@@ -1626,7 +1716,7 @@ body.proposals-open #app>.main>.left,body.proposals-open #app>.main>.stage,body.
 .pw-preview{min-width:0;min-height:0;display:flex;flex-direction:column;background:var(--lift-bg)}
 .pw-preview-bar{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:8px 12px;border-bottom:1px solid var(--line);background:var(--panel)}
 .pw-preview-name{font-size:var(--fs-2)}
-.pw-tabs{display:flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:var(--r-md);overflow-x:auto}.pw-tabs button{padding:5px 10px;border:0;border-radius:5px;background:transparent;color:var(--text-2);font:inherit;font-size:var(--fs-1);white-space:nowrap;cursor:pointer}.pw-tabs button.on{background:var(--text);color:#fff}
+.pw-tabs{display:flex;gap:2px;padding:2px;border:1px solid var(--line);border-radius:var(--r-md);overflow-x:auto}.pw-tabs button{padding:5px 10px;border:0;border-radius:var(--r-sm);background:transparent;color:var(--text-2);font:inherit;font-size:var(--fs-1);white-space:nowrap;cursor:pointer}.pw-tabs button.on{background:var(--text);color:#fff}
 .pw-frame{flex:1;width:100%;min-height:320px;border:0;background:#fff}
 #cms-workspace-host{flex:1;min-width:0;min-height:0}
 body.cms-open #app>.main>.left,body.cms-open #app>.main>.stage,body.cms-open #app>.main>.right{display:none}
@@ -1663,7 +1753,7 @@ body.cms-open #app>.main>.left,body.cms-open #app>.main>.stage,body.cms-open #ap
 #builderLoading .boot-content{display:flex;flex-direction:column;align-items:center;gap:20px;max-width:32ch}
 #builderLoading svg{width:44px;height:58px;display:block}
 #builderLoading p{margin:0;font:500 14px/1.5 var(--sans,system-ui,sans-serif);color:#aeb5ad}
-#builderLoading button{border:1px solid #aeb5ad;border-radius:6px;background:transparent;color:#f8f6ef;padding:10px 16px;cursor:pointer}
+#builderLoading button{border:1px solid #aeb5ad;border-radius:var(--r-md);background:transparent;color:#f8f6ef;padding:10px 16px;cursor:pointer}
 
 .boot-progress{width:96px;height:2px;background:#34402c;overflow:hidden}
 .boot-progress::after{content:"";display:block;width:40%;height:100%;background:#b7f34a;animation:boot-progress 1.4s ease-in-out infinite alternate}
@@ -1720,7 +1810,7 @@ body.cms-open #app>.main>.left,body.cms-open #app>.main>.stage,body.cms-open #ap
     <span class="topsep"></span>
     <span class="docname" id="docName"></span>
     <button class="iconbtn" id="sitesBtn" title="Back to sites" aria-label="Sites" hidden>
-      <svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="2" width="4.5" height="4.5" rx=".7"/><rect x="9.5" y="2" width="4.5" height="4.5" rx=".7"/><rect x="2" y="9.5" width="4.5" height="4.5" rx=".7"/><rect x="9.5" y="9.5" width="4.5" height="4.5" rx=".7"/></svg>
+      <svg width="17" height="17" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="3" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="3" width="7.5" height="7.5" rx="2"/><rect x="3" y="13.5" width="7.5" height="7.5" rx="2"/><rect x="13.5" y="13.5" width="7.5" height="7.5" rx="2"/></svg>
     </button>
 
     <span class="spacer"></span>
@@ -1739,16 +1829,16 @@ body.cms-open #app>.main>.left,body.cms-open #app>.main>.stage,body.cms-open #ap
 
     <div class="topgroup topTools divided">
       <button class="iconbtn" id="canvasFocusBtn" title="Hide side panels (⌘⇧\)" aria-label="Hide side panels" aria-pressed="false">
-        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2H2v4m8-4h4v4M2 10v4h4m8-4v4h-4"/></svg>
+        <svg width="15" height="15" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 4H6.5A2.5 2.5 0 0 0 4 6.5V9M15 4h2.5A2.5 2.5 0 0 1 20 6.5V9M4 15v2.5A2.5 2.5 0 0 0 6.5 20H9M20 15v2.5a2.5 2.5 0 0 1-2.5 2.5H15"/></svg>
       </button>
       <button class="iconbtn" id="undoBtn" title="Undo (⌘Z)" aria-label="Undo">
-        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M3 8h7.5a3 3 0 010 6H7"/><path d="M5.5 5.5L3 8l2.5 2.5"/></svg>
+        <svg width="15" height="15" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8.5h10.5a5.5 5.5 0 0 1 0 11H10"/><path d="M8 4.5l-4 4 4 4"/></svg>
       </button>
       <button class="iconbtn" id="redoBtn" title="Redo (⌘⇧Z)" aria-label="Redo">
-        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M13 8H5.5a3 3 0 000 6H9"/><path d="M10.5 5.5L13 8l-2.5 2.5"/></svg>
+        <svg width="15" height="15" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 8.5H9.5a5.5 5.5 0 0 0 0 11H14"/><path d="M16 4.5l4 4-4 4"/></svg>
       </button>
       <button class="iconbtn" id="helpBtn" title="Help & keyboard shortcuts" aria-label="Help & keyboard shortcuts">
-        <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><circle cx="8" cy="8" r="6.5"/><path d="M6.2 6a1.8 1.8 0 013.6.3c0 1.2-1.8 1.4-1.8 2.7" stroke-linecap="round"/><circle cx="8" cy="11.6" r=".7" fill="currentColor" stroke="none"/></svg>
+        <svg width="15" height="15" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M9.6 9.5a2.5 2.5 0 0 1 4.9.6c0 1.7-2.5 2-2.5 3.7M12 16.9v.1"/></svg>
       </button>
     </div>
 
@@ -1759,28 +1849,40 @@ body.cms-open #app>.main>.left,body.cms-open #app>.main>.stage,body.cms-open #ap
         <span id="reviewDot" class="rdot"></span><span id="reviewText" class="actionLabel">Checks</span>
       </button>
       <button class="btn ghost toolbarIcon" id="historyBtn" title="Version history" aria-label="Version history" hidden>
-        <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M3.2 4.1A6 6 0 118 14"/><path d="M3.2 1.8v2.3H.9"/><path d="M8 4.4V8l2.4 1.4"/></svg>
+        <svg width="14" height="14" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4v5h5M4.6 9A8 8 0 1 1 4 12.5M12 8v4.5l3 1.7"/></svg>
         <span class="actionLabel">History</span>
       </button>
     </div>
     <div class="topgroup topActions divided">
     <button class="btn ghost toolbarIcon" id="previewBtn" title="Preview your working draft (⌘P)" aria-label="Preview your working draft">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><path d="M1.5 8s2.4-4.5 6.5-4.5S14.5 8 14.5 8s-2.4 4.5-6.5 4.5S1.5 8 1.5 8z"/><circle cx="8" cy="8" r="1.9"/></svg>
+      <svg width="14" height="14" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/></svg>
       <span class="collapseLabel">Preview</span>
     </button>
     <!-- Server mode only, and hidden otherwise: the single-file build has nowhere to share
          *to*. Beside Publish because it answers the same question — "how does somebody else
          see this?" — and a live URL is the answer that needs no download. -->
+    <!-- E2: Client review and the live link answer one question, so one labelled Share menu
+         holds both. The two buttons below stay the source of truth for whether each is offered,
+         enabled and what it does; the menu mirrors them, as the narrow More tools menu does. -->
+    <button class="btn ghost shareMenuToggle" id="shareMenuBtn" type="button" title="Share this site" aria-haspopup="menu" aria-controls="shareMenuPop" aria-expanded="false" hidden>
+      <svg width="14" height="14" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 14.5V3.5M8 7.5l4-4 4 4M5 12v6a2.5 2.5 0 0 0 2.5 2.5h9A2.5 2.5 0 0 0 19 18v-6"/></svg>
+      <span class="shareLabel">Share</span>
+      <svg class="shareChevron" width="10" height="10" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 9l6 6 6-6"/></svg>
+    </button>
+    <div class="moreToolsPop pc-menu" id="shareMenuPop" role="menu" aria-label="Share" hidden>
+      <button type="button" class="pc-menu-item" role="menuitem" data-share-target="clientReviewBtn">Client review</button>
+      <button type="button" class="pc-menu-item" role="menuitem" data-share-target="shareBtn">Copy live link</button>
+    </div>
     <button class="btn ghost toolbarIcon" id="clientReviewBtn" title="Client review" aria-label="Client review" hidden>
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M2 2.5h12v8H7l-4 3v-3H2z"/><path d="M5 5h6M5 8h4"/></svg><span class="collapseLabel">Client review</span>
+      <svg width="14" height="14" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5.5 3.5h13A2.5 2.5 0 0 1 21 6v8a2.5 2.5 0 0 1-2.5 2.5H11l-4.5 4v-4h-1A2.5 2.5 0 0 1 3 14V6a2.5 2.5 0 0 1 2.5-2.5zM7.5 8.2h9M7.5 11.8h5.5"/></svg><span class="collapseLabel">Client review</span>
     </button>
     <button class="btn ghost toolbarIcon" id="shareBtn" title="Copy the published site link" aria-label="Copy the published site link" hidden>
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M6.6 9.4a3 3 0 004.2 0l2.1-2.1a3 3 0 10-4.2-4.2l-.6.6"/><path d="M9.4 6.6a3 3 0 00-4.2 0L3.1 8.7a3 3 0 104.2 4.2l.6-.6"/></svg>
+      <svg width="14" height="14" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10 13.5a4 4 0 0 0 5.8.4l3-3a4 4 0 0 0-5.7-5.7l-1.3 1.3M14 10.5a4 4 0 0 0-5.8-.4l-3 3a4 4 0 0 0 5.7 5.7l1.3-1.3"/></svg>
       <span class="collapseLabel">Live link</span>
     </button>
     <button class="iconbtn moreToolsToggle" id="moreToolsBtn" type="button" title="More tools" aria-label="More tools" aria-haspopup="menu" aria-controls="moreToolsPop" aria-expanded="false">
       <!-- Iconify lucide:ellipsis, https://api.iconify.design/lucide/ellipsis.svg, retrieved 2026-10-16. -->
-      <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="1"/><circle cx="19" cy="12" r="1"/><circle cx="5" cy="12" r="1"/></svg>
+      <svg width="15" height="15" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="5" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.7" fill="currentColor" stroke="none"/><circle cx="19" cy="12" r="1.7" fill="currentColor" stroke="none"/></svg>
     </button>
     <div class="moreToolsPop pc-menu" id="moreToolsPop" role="menu" aria-label="More tools" hidden>
       <button type="button" class="pc-menu-item" role="menuitem" data-more-target="undoBtn">Undo</button>
@@ -1793,7 +1895,7 @@ body.cms-open #app>.main>.left,body.cms-open #app>.main>.stage,body.cms-open #ap
       <button type="button" class="pc-menu-item" role="menuitem" data-more-target="helpBtn">Help &amp; keyboard shortcuts</button>
     </div>
     <button class="btn primary" id="exportBtn" title="Publish this draft">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 10.5V2"/><path d="M4.8 5.2L8 2l3.2 3.2"/><path d="M2 10.5v2A1.5 1.5 0 003.5 14h9a1.5 1.5 0 001.5-1.5v-2"/></svg>
+      <svg width="14" height="14" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4M7.5 8.5L12 4l4.5 4.5M3.5 15v2.5A2.5 2.5 0 0 0 6 20h12a2.5 2.5 0 0 0 2.5-2.5V15"/></svg>
       <span id="publishLabel">Publish</span>
     </button>
     </div>
@@ -1802,29 +1904,32 @@ body.cms-open #app>.main>.left,body.cms-open #app>.main>.stage,body.cms-open #ap
   <div class="main">
     <!-- ============ LEFT ============ -->
     <nav class="rail" id="leftRail" aria-label="Tools">
+      <!-- E4: building tools open a panel beside the canvas; managing the site opens a workspace. -->
+      <span class="railGroup" aria-hidden="true"></span>
       <button data-t="add" class="on" title="Add elements">
-        <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round"><path d="M8 2.5v11M2.5 8h11"/></svg>
+        <svg width="20" height="20" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg>
         <span>Add</span>
       </button>
       <button data-t="layers" title="Navigator">
-        <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linejoin="round"><path d="M8 1.8l6 3.1-6 3.1-6-3.1z"/><path d="M2 8.4l6 3.1 6-3.1"/><path d="M2 11.3l6 3.1 6-3.1"/></svg>
+        <svg width="20" height="20" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3l9 4.5-9 4.5-9-4.5zM3 12l9 4.5 9-4.5M3 16.5L12 21l9-4.5"/></svg>
         <span>Navigator</span>
       </button>
-      <button data-t="pages" title="Pages">
-        <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2.5" y="1.5" width="11" height="13" rx="1.6"/><path d="M5 5h6M5 8h6M5 11h4" stroke-linecap="round"/></svg>
-        <span>Pages</span>
-      </button>
-      <button data-t="cms" title="Content collections">
-        <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><ellipse cx="8" cy="3.8" rx="5.5" ry="2.3"/><path d="M2.5 3.8v8.4c0 1.27 2.46 2.3 5.5 2.3s5.5-1.03 5.5-2.3V3.8"/><path d="M2.5 8c0 1.27 2.46 2.3 5.5 2.3s5.5-1.03 5.5-2.3"/></svg>
+      <button data-t="cms" title="CMS collections">
+        <svg width="20" height="20" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><ellipse cx="12" cy="6" rx="8" ry="3"/><path d="M4 6v12c0 1.66 3.58 3 8 3s8-1.34 8-3V6"/><path d="M4 12c0 1.66 3.58 3 8 3s8-1.34 8-3"/></svg>
         <span>CMS</span>
       </button>
+      <span class="railGroup manage" aria-hidden="true"></span>
+      <button data-t="pages" title="Pages">
+        <svg width="20" height="20" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="5" y="3" width="14" height="18" rx="2.5"/><path d="M9 8h6M9 12h6M9 16h6"/></svg>
+        <span>Pages</span>
+      </button>
       <button data-act="media" title="Media library">
-        <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="1.8" y="3" width="12.4" height="10" rx="1.6"/><circle cx="5.6" cy="6.6" r="1.1"/><path d="M2.2 11.4l3.3-2.9 2.9 2.5 2.2-1.9 3.6 3.2" stroke-linejoin="round"/></svg>
+        <svg width="20" height="20" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="4" width="18" height="16" rx="2.5"/><circle cx="8.5" cy="9.5" r="1.5"/><path d="M3.5 17.5l4.8-4.3a1.6 1.6 0 0 1 2.1 0l3.1 2.8 1.6-1.4a1.6 1.6 0 0 1 2.1 0l3.3 2.9"/></svg>
         <span>Media</span>
       </button>
       <span class="railgap"></span>
       <button data-act="project" title="Project settings">
-        <svg width="19" height="19" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round"><path d="M2 4.5h6M12 4.5h2M2 11.5h2M8 11.5h6"/><circle cx="10" cy="4.5" r="1.7"/><circle cx="6" cy="11.5" r="1.7"/></svg>
+        <svg width="20" height="20" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8h8M17 8h4M3 16h4M13 16h8"/><circle cx="14" cy="8" r="3"/><circle cx="10" cy="16" r="3"/></svg>
         <span>Settings</span>
       </button>
       <button class="railAccount" id="accountBtn" data-act="account" title="Account" aria-expanded="false" aria-controls="accountPop" hidden>
@@ -1867,7 +1972,8 @@ body.cms-open #app>.main>.left,body.cms-open #app>.main>.stage,body.cms-open #ap
 <div class="mask" id="modal" hidden>
   <div class="modal pc-dialog" id="modalBox" role="dialog" aria-modal="true" aria-labelledby="mTitle" tabindex="-1">
     <div class="mh pc-dialog-head"><b class="pc-dialog-title" id="mTitle">Title</b><button class="iconbtn pc-dialog-close" id="mClose" aria-label="Close dialog">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      <svg width="14" height="14" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+      <span class="mCloseLabel">Back to builder</span>
     </button></div>
     <div class="mb pc-dialog-body" id="mBody"></div>
     <div class="mf pc-dialog-foot" id="mFoot"></div>
@@ -1877,7 +1983,7 @@ body.cms-open #app>.main>.left,body.cms-open #app>.main>.stage,body.cms-open #ap
 <div class="mask" id="ask" hidden>
   <div class="modal sm pc-dialog" id="askBox" role="dialog" aria-modal="true" aria-labelledby="askTitle" tabindex="-1">
     <div class="mh pc-dialog-head"><b class="pc-dialog-title" id="askTitle">Title</b><button class="iconbtn pc-dialog-close" id="askX" aria-label="Close dialog">
-      <svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round"><path d="M4 4l8 8M12 4l-8 8"/></svg>
+      <svg width="14" height="14" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
     </button></div>
     <div class="pc-dialog-body" id="askBody"></div>
     <div class="mf pc-dialog-foot">
@@ -1958,15 +2064,15 @@ if (SRV && !IS_WORDPRESS && !IS_TEMPLATE_DRAFT) {
   submissions.title = 'Submissions';
   submissions.dataset.act = 'submissions';
   submissions.setAttribute('aria-label', 'Submissions');
-  submissions.innerHTML = '<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4"><rect x="2" y="4" width="16" height="12" rx="2"/><path d="m2 5 8 6 8-6"/></svg><span>Submissions</span>';
-  document.querySelector('#leftRail [data-t="cms"]').after(submissions);
+  submissions.innerHTML = '<svg width="20" height="20" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="3" y="5" width="18" height="14" rx="2.5"/><path d="M3.5 7.5l7.1 5.2a2.4 2.4 0 0 0 2.8 0l7.1-5.2"/></svg><span>Submissions</span>';
+  document.querySelector('#leftRail [data-act="media"]').after(submissions);
   /* Assistant proposals (Phase 7) are the owner's to review, so only an owner gets the button. */
   if (SRV.role === 'owner' && !SRV.editorSessionToken) {
     const proposals = document.createElement('button');
     proposals.title = 'Proposals';
     proposals.dataset.act = 'proposals';
     proposals.setAttribute('aria-label', 'Proposals');
-    proposals.innerHTML = '<svg width="19" height="19" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"><path d="M10 2.8l1.5 3.7 3.7 1.5-3.7 1.5L10 13.2 8.5 9.5 4.8 8l3.7-1.5z"/><path d="M15.2 12.6l.7 1.7 1.7.7-1.7.7-.7 1.7-.7-1.7-1.7-.7 1.7-.7z"/></svg><span>Proposals</span><b class="rail-badge" hidden></b>';
+    proposals.innerHTML = '<svg width="20" height="20" viewBox="1 1 22 22" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M10.5 3.5l1.9 5.1 5.1 1.9-5.1 1.9-1.9 5.1-1.9-5.1-5.1-1.9 5.1-1.9zM18 15l.8 2.2 2.2.8-2.2.8L18 21l-.8-2.2L15 18l2.2-.8z"/></svg><span>Proposals</span><b class="rail-badge" hidden></b>';
     submissions.after(proposals);
   }
 }
@@ -2009,6 +2115,7 @@ const HOST = WP ? PC_UI.createWordPressHostAdapter({
   userName: SRV.user && (SRV.user.name || SRV.user.email),
   document: SRV.doc,
   version: SRV.version,
+  assets: SRV.assets,
   fetch: fetch.bind(window)
 }) : null;
 
@@ -2062,6 +2169,9 @@ function applyHostFeatures() {
     if (IS_TEMPLATE_DRAFT) remove('#leftRail [data-t="cms"]');
   }
   if (!HOST_FEATURES.projectExport) remove('[data-act="project"]');
+  /* E7: a hosted site is a site everywhere else in Pagecraft, so its editor settings are the
+     site's design settings rather than a "project". */
+  if (SRV && !IS_WORDPRESS) document.querySelector('[data-act="project"]')?.setAttribute('title', 'Design settings');
 }
 
 /* WordPress's native-content index is only a link catalogue. Treat the injected payload as
@@ -2255,7 +2365,7 @@ async function historyPanel() {
   if (!panel) return;
   const host = $('#rightHistory');
   try {
-    const result = await feedback().run({key:'history-load', button:$('#historyBtn'), pending:'Loading history…', success:'Version history loaded.'}, () => HOST.revisions.list());
+    const result = await feedback().run({key:'history-load', button:$('#historyBtn'), pending:'Loading history…', success:'Version history loaded.', announce:false}, () => HOST.revisions.list());
     if (!host.isConnected || panel.hidden) return;
     if (result.status === 'error') throw new Error(result.message);
     if (result.status !== 'success') return;
@@ -2293,13 +2403,15 @@ async function historyPanel() {
   }
 }
 
+/* The history surfaces show their own loading, empty and error states, so the load is not
+   also announced as toasts (one was drawn over the dialog, another appeared after closing). */
 async function historyModal() {
   openModal('Version history', '<div class="note">Loading saved versions…</div>',
     '<button class="btn" id="historyClose">Close</button>');
   $('#historyClose').addEventListener('click', closeModal);
   const host = $('#mBody'), loading = host.firstElementChild;
   try {
-    const result = await feedback().run({key:'history-load', button:$('#historyBtn'), pending:'Loading history…', success:'Version history loaded.'}, () => HOST.revisions.list());
+    const result = await feedback().run({key:'history-load', button:$('#historyBtn'), pending:'Loading history…', success:'Version history loaded.', announce:false}, () => HOST.revisions.list());
     if (!loading.isConnected) return;
     if (result.status === 'error') throw new Error(result.message);
     if (result.status !== 'success') return;
@@ -2555,14 +2667,17 @@ function loadPublicationFrame(frame, source, navigation = {}) {
     strip = document.createElement('div'); strip.className = 'pc-preview-state';
     frame.before(strip);
   }
+  strip.classList.remove('ready');
   strip.innerHTML = '<span role="status">Loading page preview…</span><button type="button" class="btn tiny" hidden>Retry preview</button>';
   const status = strip.querySelector('span'), retry = strip.querySelector('button');
   const token = Array.from(crypto.getRandomValues(new Uint8Array(16)), value => value.toString(16).padStart(2, '0')).join('');
-  let active = true, settled = false;
+  let active = true, settled = false, timedOut = false;
   const cleanup = () => { active = false; clearTimeout(timer); window.removeEventListener('message', received); };
-  const finish = (text, canRetry) => {
-    if (!active || settled || !frame.isConnected) return;
-    settled = true;
+  /* The timeout is advice, not a verdict: a slow page that arrives later replaces it, so a
+     loaded preview never sits under "taking too long". */
+  const finish = (text, canRetry, timeout = false) => {
+    if (!active || (settled && !timedOut) || !frame.isConnected) return;
+    settled = true; timedOut = timeout;
     status.textContent = text; retry.hidden = !canRetry;
     frame.setAttribute('aria-busy', 'false'); clearTimeout(timer);
   };
@@ -2578,10 +2693,10 @@ function loadPublicationFrame(frame, source, navigation = {}) {
       return;
     }
     if (event.data.type !== 'pagecraft-preview-ready') return;
-    if (event.data.status === 'ready') finish('Page preview displayed.', false);
+    if (event.data.status === 'ready') { finish('Page preview displayed.', false); strip.classList.add('ready'); }
     else if (event.data.status === 'degraded') finish('Some preview assets could not load. Check the page before publishing.', true);
   };
-  const timer = setTimeout(() => finish('Preview is taking too long. Retry to check this saved version.', true), 15000);
+  const timer = setTimeout(() => finish('Preview is taking too long. Retry to check this saved version.', true, true), 15000);
   window.addEventListener('message', received);
   publicationFrameCleanup.set(frame, cleanup);
   retry.addEventListener('click', () => loadPublicationFrame(frame, source, navigation));
@@ -2701,14 +2816,26 @@ async function preparePublicationReview(button) {
     const root = `${siteApiRoot()}/publication-snapshots/`;
     const url = (id, path) => root + encodeURIComponent(id) + '/files/' + path.split('/').map(encodeURIComponent).join('/');
     if ($('#exReview')) $('#exReview').hidden = true;
+    /* The picker follows the site's own page order, Home first, and names pages the way the
+       change list above does; the snapshot's file inventory is alphabetical and slug-only. */
+    const pageNames = new Map(state.pages.map((page, index) => [(page.slug || 'index') + '.html', {name: page.name, index}]));
+    reviewed.changes.forEach(change => change.pages?.forEach(page => {
+      const path = (page.slug || 'index') + '.html';
+      if (!pageNames.has(path) && page.name) pageNames.set(path, {name: page.name, index: Infinity});
+    }));
+    const pageLabel = path => pageNames.get(path)?.name || (path === 'index.html' ? 'Home' : path.replace(/\.html$/, ''));
+    const pageRank = path => path === 'index.html' ? -1 : pageNames.get(path)?.index ?? Infinity;
+    const comparePages = reviewed.pages.map((path, order) => ({path, order}))
+      .sort((a, b) => pageRank(a.path) - pageRank(b.path) || a.order - b.order).map(entry => entry.path);
+    const firstPublication = !reviewed.baselinePublicationId;
     host.innerHTML = `<h3>Changes to publish</h3>
       <p class="help">Review of saved version ${esc(reviewed.sourceVersion)}. Publication includes the whole site. Shared changes may affect every page.</p>
       ${!reviewed.comparisonAvailable ? '<p class="alert">The previous publication has no retained source document. Compare the page previews before publishing.</p>' : reviewed.changes.length ? publicationChangesHtml(reviewed.changes) : '<p>No document changes since the current publication.</p>'}
       ${reviewed.warnings.length ? '<h4>Publication suggestions</h4><div class="review" id="publicationWarnings"></div>' : ''}
-      <div class="f"><label for="publicationPage">Compare page</label><select id="publicationPage">${reviewed.pages.map(path => `<option value="${esc(path)}">${esc(path === 'index.html' ? 'Home' : path.replace(/\.html$/, ''))}</option>`).join('')}</select></div>
+      <div class="f"><label for="publicationPage">${firstPublication ? 'Preview page' : 'Compare page'}</label><select id="publicationPage">${comparePages.map(path => `<option value="${esc(path)}">${esc(pageLabel(path))}</option>`).join('')}</select></div>
       <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:var(--gap-2)">
-        ${reviewed.baselinePublicationId ? '<div><h4>Published version</h4><iframe id="publicationBefore" title="Published page comparison" sandbox="allow-scripts" style="width:100%;height:320px;border:1px solid var(--line);border-radius:var(--pc-control-radius)"></iframe></div>' : '<p>This site has not been published.</p>'}
-        <div><h4>Reviewed draft</h4><iframe id="publicationAfter" title="Reviewed draft comparison" sandbox="allow-scripts" style="width:100%;height:320px;border:1px solid var(--line);border-radius:var(--pc-control-radius)"></iframe></div>
+        ${firstPublication ? '' : '<div><h4>Published version</h4><iframe id="publicationBefore" title="Published page comparison" sandbox="allow-scripts" style="width:100%;height:320px;border:1px solid var(--line);border-radius:var(--pc-control-radius)"></iframe></div>'}
+        <div>${firstPublication ? '' : '<h4>Reviewed draft</h4>'}<iframe id="publicationAfter" title="${firstPublication ? 'Reviewed draft preview' : 'Reviewed draft comparison'}" sandbox="allow-scripts" style="width:100%;height:${firstPublication ? 420 : 320}px;border:1px solid var(--line);border-radius:var(--pc-control-radius)"></iframe></div>
       </div>`;
     if (reviewed.warnings.length) ui().mountReview('publicationWarnings', false, reviewed.warnings.map(finding => ({
       ...finding, level: 'warn', msg: finding.message, where: finding.where || {}
@@ -2743,10 +2870,13 @@ async function preparePublicationReview(button) {
       else { toast('This page has no output in the reviewed draft. It may have been removed or has no published entries.'); }
     }));
     update();
-    publish.disabled = false; publish.textContent = 'Publish reviewed version';
+    publish.disabled = false; publish.hidden = false; publish.textContent = 'Publish reviewed version';
     publish.onclick = () => publishDraft(publish, reviewed);
     if (schedule) { schedule.disabled = false; schedule.onclick = () => openSchedulePanel(reviewed); }
     action.success('Review snapshot prepared. Page previews are loading.');
+    // Publishing is now the next step; preparing again is the fallback after further edits.
+    button.classList.remove('primary');
+    button.textContent = 'Create new preview';
   } catch (error) {
     const failure = publicationPreviewFailure(error);
     renderPublicationPreviewFailure(host, failure);
@@ -2844,9 +2974,9 @@ function publishModal() {
     <button class="btn" id="releaseWordPress">Publish on WordPress</button>
     <span style="flex:1"></span>
     <button class="btn" id="releaseClose">Close</button>
-    ${SRV.role === 'owner' && HOST.releases.prepare ? '<button class="btn" id="releasePrepare">Create publication preview</button>' : ''}
+    ${SRV.role === 'owner' && HOST.releases.prepare ? `<button class="btn${counts.error ? '' : ' primary'}" id="releasePrepare">Create publication preview</button>` : ''}
     ${SRV.role === 'owner' && HOST.releases.schedule && SRV.schedulingAvailable ? '<button class="btn" id="releaseSchedule" disabled title="Create a review preview first">Schedule…</button>' : ''}
-    ${SRV.role === 'owner' ? `<button class="btn primary" id="releasePublish"${mayPublish ? '' : ' disabled'}>${counts.error ? 'Resolve problems first' : 'Publish to Pagecraft'}</button>` : ''}`);
+    ${SRV.role === 'owner' ? `<button class="btn primary" id="releasePublish"${mayPublish ? '' : ' disabled'}${HOST.releases.prepare && !counts.error ? ' hidden' : ''}>${counts.error ? 'Resolve problems first' : 'Publish to Pagecraft'}</button>` : ''}`);
   ui().mountReview('exReview');
   /* The editor page already carries the current publication identity and version. Rendering
      that injected state avoids a second authenticated database round trip just to open this
@@ -3348,7 +3478,7 @@ function warnSaveFailed(err) {
 const backupJson = event => withAction(event?.currentTarget || null, 'Preparing backup…', () => download(
   slugify(state.meta.name) + '-backup.json',
   JSON.stringify({ ...doc(), v: SCHEMA, cur: state.cur }, null, 2),
-  'application/json'), 'Project backup ready. Download started.', {key:'project-backup', paint:true});
+  'application/json'), 'Backup ready. Download started.', {key:'project-backup', paint:true});
 
 window.addEventListener('beforeunload', e => {
   if (loadBlocked || deliberateReload) return; // explicit recovery owns this navigation
@@ -4043,7 +4173,7 @@ function paintCss() {
   if (!el) return;
   const editing = !document.body.classList.contains('preview');
   const sets = curSets();
-  el.textContent = assetsToBlob(treeCss(sets, editing) + publicFormControlCssFor(sets, editing));
+  el.textContent = assetsToBlob(treeCss(sets, editing) + publicFormControlCssFor(sets, editing) + extraWidgetCssFor(sets, editing));
   positionHud();
 }
 
@@ -4119,11 +4249,36 @@ function runPreviewRuntime(html, editing = false) {
     [/data-slider/.test(html), SLIDE_JS],
     [/data-copy/.test(html), CODE_JS],
     [/data-tabs/.test(html), TABS_JS],
+    [/pagecraft-accordion/.test(html), ACCORDION_JS],
     [/data-nav/.test(html), NAV_JS],
     [/data-facade/.test(html), FACADE_JS],
+    [/data-video-lightbox/.test(html), VIDEO_LIGHTBOX_JS],
     [/data-lightbox/.test(html), LB_JS],
     [/data-pagecraft-select/.test(html), PUBLIC_SELECT_JS],
     [/data-pagecraft-date/.test(html), PUBLIC_DATE_JS],
+    [/data-audio/.test(html), AUDIO_JS],
+    [/data-countdown/.test(html), COUNTDOWN_JS],
+    [/data-filter-group/.test(html), FILTER_JS],
+    [/data-compare/.test(html), COMPARE_JS],
+    [/data-hotspot/.test(html), HOTSPOT_JS],
+    [/data-strips/.test(html), STRIPS_JS],
+    [/data-switcher/.test(html), SWITCHER_JS],
+    [/data-exhibit/.test(html), EXHIBIT_JS],
+    [/data-scrolly/.test(html), SCROLLY_JS],
+    [/data-clocks/.test(html), CLOCKS_JS],
+    [/data-roster/.test(html), ROSTER_JS],
+    [/data-tiers/.test(html), TIERS_JS],
+    [/data-qapills/.test(html), QAPILLS_JS],
+    [/data-chapters/.test(html), CHAPTERS_JS],
+    [/data-slotpicker/.test(html), SLOTPICKER_JS],
+    [/data-reel/.test(html), REEL_JS],
+    [/data-grow/.test(html), GROW_JS],
+    [/data-deck/.test(html), DECK_JS],
+    [/data-metrics/.test(html), METRICS_JS],
+    [/data-spotlight/.test(html), SPOTLIGHT_JS],
+    [/data-terminal/.test(html), TERMINAL_JS],
+    [/data-tilt/.test(html), TILT_JS],
+    [/data-flip/.test(html), FLIP_JS],
     [/\bbp-animate\b/.test(html), ANIM_JS]
   ];
   try {
@@ -4209,7 +4364,7 @@ function paint() {
   const slideOffsets = new Map($$('[data-slides]', cdoc).map(el => [el.id, el.scrollLeft]));
   const scope = scopeOf();
   const sets = curSets();
-  const css = treeCss(sets, editing) + publicFormControlCssFor(sets, editing);
+  const css = treeCss(sets, editing) + publicFormControlCssFor(sets, editing) + extraWidgetCssFor(sets, editing);
   /* A Follow mobile-menu definition has no copied links of its own. In component Preview,
      carry the exact validated parent that opened the definition just as edit rendering does;
      export rendering stays independent of transient editor ownership. */
@@ -4309,6 +4464,11 @@ function positionHud() {
   if (!el) { hud.innerHTML = ''; return; }
   const r = el.getBoundingClientRect();
   const top = r.top + cwin.scrollY, left = r.left + cwin.scrollX;
+  /* The HUD clips sideways at the page's own width (canvas CSS), so a page that is wider than
+     the frame by its own content keeps handles everywhere it can scroll to. */
+  const root = cdoc.getElementById('s-root');
+  const pageWidth = Math.max(cdoc.documentElement.clientWidth, root ? root.scrollWidth : 0);
+  hud.style.width = pageWidth + 'px';
   const d = DEF[s.node.type];
   const ids = selIds(), many = ids.length > 1;
   /* Extra members get an outline and nothing else: one bar, on the primary, so there is
@@ -4333,21 +4493,21 @@ function positionHud() {
      </div>
      <div class="bar" style="top:${top}px;left:${left}px">
       <span class="nm">${many ? ids.length + ' selected' : esc(s.node.type === 'box' ? nameOf(s.node) : d.label)}</span>
-      <button class="g" data-act="drag" title="${many ? 'Drag all ' + ids.length + ' to move them together' : 'Drag to move'}">${svg('drag', 12)}</button>
-      ${!many && s.parent ? `<button data-act="up" title="Select parent (esc)">${svg('caretUp', 12)}</button>` : ''}
+      <button class="g" data-act="drag" title="${many ? 'Drag all ' + ids.length + ' to move them together' : 'Drag to move'}">${svg('drag', 13)}</button>
+      ${!many && s.parent ? `<button data-act="up" title="Select parent (esc)">${svg('caretUp', 13)}</button>` : ''}
       ${/* only where there is a list to be at the end of, so the bar does not carry two
              buttons that cannot do anything */''}
       ${(s.parent ? s.parent.children : tree()).length > 1 ? `
-        <button data-act="first" title="Move to the top (⌘⇧↑)">${svg('toTop', 12)}</button>
-        <button data-act="last" title="Move to the bottom (⌘⇧↓)">${svg('toBottom', 12)}</button>` : ''}
-      ${!many && d.edit ? `<button data-act="edit" title="Edit content">${svg('edit', 12)}</button>` : ''}
+        <button data-act="first" title="Move to the top (⌘⇧↑)">${svg('toTop', 13)}</button>
+        <button data-act="last" title="Move to the bottom (⌘⇧↓)">${svg('toBottom', 13)}</button>` : ''}
+      ${!many && d.edit ? `<button data-act="edit" title="Edit content">${svg('edit', 13)}</button>` : ''}
       ${/* Save as a block is in the ⋯ menu and not on the bar. It is a thing you do once to
              an element you have finished, where everything else here is a thing you do while
              working — and the bar had grown to nine buttons. `runAct` handles the verb the
              same either way, so nothing moved except where it is offered. */''}
-      <button data-act="dup" title="Duplicate ${many ? 'all ' : ''}(⌘D)">${svg('copy', 12)}</button>
-      <button data-act="del" title="Delete ${many ? 'all ' : ''}(⌫)">${svg('trash', 12)}</button>
-      <button data-act="more" title="Everything else — or right-click the element">${svg('more', 12)}</button>
+      <button data-act="dup" title="Duplicate ${many ? 'all ' : ''}(⌘D)">${svg('copy', 13)}</button>
+      <button data-act="del" title="Delete ${many ? 'all ' : ''}(⌫)">${svg('trash', 13)}</button>
+      <button data-act="more" title="Everything else — or right-click the element">${svg('more', 13)}</button>
     </div>`
     + (many ? '' : gripsHtml(s))
     + (many || typeof quickAddHtml !== 'function' ? '' : quickAddHtml(s.node.id, left, top, r.width, r.height))
@@ -5950,10 +6110,17 @@ function appendSmart(key) {
 const QUICK_LABEL = { top: 'Add above', bottom: 'Add below', left: 'Add to the left', right: 'Add to the right' };
 const QUICK_KEY = { bottom: ' (⇧↵)' };
 function quickAddHtml(id, left, top, w, h) {
+  /* A side + sits 15px past the edge (26px to its far side, divided by the zoom). On an element
+     that touches the frame, e.g. anything full-width on the phone canvas, that is outside the
+     page: it was unclickable there and gave the canvas a sideways scrollbar. It moves inside. */
+  const z = Number(cdoc && cwin.getComputedStyle(cdoc.documentElement).getPropertyValue('--z')) || 1;
+  const reach = 26 / z, viewLeft = 0;
+  const viewRight = Number.parseFloat(cdoc && cdoc.getElementById('s-hud')?.style.width) || Infinity;
   return quickAddSides(id).map(side => {
     const x = side === 'left' ? left : side === 'right' ? left + w : left + w / 2;
     const y = side === 'top' ? top : side === 'bottom' ? top + h : top + h / 2;
-    return `<button class="qa" data-act="qadd" data-side="${side}" aria-label="${QUICK_LABEL[side]}" title="${QUICK_LABEL[side]}${QUICK_KEY[side] || ''}"
+    const inside = (side === 'right' && x + reach > viewRight) || (side === 'left' && x - reach < viewLeft);
+    return `<button class="qa${inside ? ' inside' : ''}" data-act="qadd" data-side="${side}" aria-label="${QUICK_LABEL[side]}" title="${QUICK_LABEL[side]}${QUICK_KEY[side] || ''}"
       style="left:${x}px;top:${y}px">${svg('plus', 12)}</button>`;
   }).join('');
 }
@@ -6190,7 +6357,7 @@ function mediaBrowserMarkup() {
 function wireMediaViews(root, takeFiles, state, multiple = true) {
   const show = view => {
     state.view = view;
-    const uploadAction = root.closest('.modal')?.querySelector('[data-media-upload], #mmUp');
+    const uploadAction = root.closest('.modal')?.querySelector('[data-media-upload]');
     if (uploadAction) uploadAction.hidden = view === 'upload';
     $('[data-media-library-view]', root).hidden = view !== 'library';
     $('[data-media-upload-view]', root).hidden = view !== 'upload';
@@ -6430,7 +6597,8 @@ function mediaCards(list, use, attr, selection = {}) {
     <button class="mcard" ${attr}="${a.id}" title="${esc(a.name)}" ${selection.selecting ? `aria-pressed="${selection.selected.has(a.id)}"` : ''}>
       <span class="mthumb"><img src="${a.url}" alt="" loading="lazy"></span>
       <span class="mname">${selection.selecting ? (selection.selected.has(a.id) ? '✓ ' : '○ ') : ''}${esc(a.name)}</span>
-      <span class="msub">${kb(a.size)}${a.w ? ` · ${a.w}×${a.h}` : ''} · ${assetUsageLabel(a.id, use)}</span>
+      <span class="msub">${kb(a.size)}${a.w ? ` · ${a.w}×${a.h}` : ''}</span>
+      <span class="msub">${assetUsageLabel(a.id, use)}</span>
     </button>
     <button class="btn" type="button" data-media-detail="${a.id}" aria-label="Details for ${esc(a.name)}">Details</button>
     ${IS_TEMPLATE_DRAFT ? '' : `<button class="mdel" type="button" data-del="${a.id}" title="${deleteDisabled ? esc(assetDeleteBlockedMessage(usage)) : 'Delete from the library'}"
@@ -6587,7 +6755,20 @@ function mediaApplyIntent(intent, target, assetId) {
   return made ? 'inserted' : 'does-not-fit';
 }
 
-function mediaModal() {
+/* Where a click in the library places a new image, in the user's words. Uses the same
+   smartTarget the insert does, so the hint and the result cannot disagree. */
+function mediaInsertHint() {
+  const [container] = smartTarget('image');
+  const mode = state.ui.mode;
+  const where = container ? nameOf(container)
+    : mode === 'component' ? (findComponent(state.ui.cedit)?.name || 'this component')
+      : mode === 'header' ? 'the header' : mode === 'footer' ? 'the footer' : page().name;
+  return `click an image to add it to ${where}`;
+}
+
+let mediaWorkspace = false;
+function mediaModal(asWorkspace = mediaWorkspace) {
+  mediaWorkspace = asWorkspace;
   if (editing.on) exitEdit();
   const target = mediaSelectedImageTarget();
   const browserState = {intent: target ? 'replace' : 'insert'};
@@ -6603,24 +6784,24 @@ function mediaModal() {
         ? `${list.length} image${list.length === 1 ? '' : 's'} · ${kb(assetBytes())}`
         : IS_WORDPRESS ? 'Stored in the WordPress media library' : SRV ? 'Stored with this project' : 'Stored in this browser'}${target
           ? ` · <span data-media-target-status>Selected: ${esc(target.label)}</span>`
-          : list.length ? ' · click an image to insert it' : ''}</span>
+          : list.length ? ` · <span data-media-insert-hint>${esc(mediaInsertHint())}</span>` : ''}</span>
        ${target ? `<div class="media-view-switch" role="group" aria-label="Action for chosen image">
          <button type="button" class="btn" data-media-intent="replace" aria-pressed="${browserState.intent === 'replace'}" title="Replace only ${esc(target.label)}">Replace selected image</button>
          <button type="button" class="btn" data-media-intent="insert" aria-pressed="${browserState.intent === 'insert'}" title="Add a separate Image element">Insert new image</button>
        </div>` : ''}
        ${orphans && !IS_TEMPLATE_DRAFT ? `<button class="btn" id="mmPrune">Remove ${orphans} unused</button>` : ''}
-       <button class="btn" id="mmUp">${svg('image', 13)} Upload</button>
        <button class="btn primary" id="mmDone">Done</button>`, 'lg media-library');
+    if (asWorkspace) setModalWorkspace(true);
 
-    const zone = $('.media-library-drop', $('#mBody')), upload = $('#mmUp');
+    // The Library|Upload tabs are the one way to the upload view; Choose files carries progress.
+    const zone = $('.media-library-drop', $('#mBody')), upload = $('[data-media-choose]', zone);
     const active = () => zone.isConnected && !$('#modal').hidden && !$('#modal').hasAttribute('inert');
     const takeFiles = files => {
       if (!active()) return;
       return mediaUploadFiles(files, () => { if (active()) draw(); }, upload, zone);
     };
     wireMediaDrop(zone, takeFiles);
-    const showView = wireMediaViews(zone, takeFiles, browserState);
-    upload.addEventListener('click', () => showView('upload'));
+    wireMediaViews(zone, takeFiles, browserState);
     $('#mmDone').addEventListener('click', closeModal);
     $$('[data-media-intent]', $('#mFoot')).forEach(button => button.addEventListener('click', () => {
       browserState.intent = button.dataset.mediaIntent;
@@ -6969,7 +7150,7 @@ function renderModebar() {
     (IS_WORDPRESS ? '' : `<span class="spacer"></span>`) +
     (crumbs.length ? `<nav class="selectionCrumb" aria-label="Selected element path">${crumbs.map((n, i) => `<button type="button" data-select-ancestor="${esc(n.id)}" title="Select ${esc(nameOf(n))}"${i === crumbs.length - 1 ? ' aria-current="true"' : ''}>${esc(nameOf(n))}</button>`).join('<span aria-hidden="true">›</span>')}</nav>` : '') +
     itemBarHtml() +
-    `<span class="pill modeDevice">${svg('desktop', 11)} ${DEV_LABEL[dk()]}${dk() !== 'd' ? ' override' : ' base'}</span>`;
+    `<span class="pill modeDevice">${svg(dk() === 't' ? 'tablet' : dk() === 'm' ? 'mobile' : 'desktop', 11)} ${DEV_LABEL[dk()]}${dk() !== 'd' ? ' override' : ' base'}</span>`;
   $$('[data-select-ancestor]', $('#modebar')).forEach(button => button.addEventListener('click', () => {
     const id = button.dataset.selectAncestor; select(id, { scroll: true });
     $('#modebar [data-select-ancestor="' + CSS.escape(id) + '"]')?.focus();
@@ -7001,13 +7182,14 @@ function itemBarHtml() {
   if (!col.items.length) return `<span class="pill">${svg('cms', 11)} ${esc(col.name)} — no items yet</span>`;
   const at = Math.min(previewIndex(id), col.items.length - 1);
   return `<span class="pill itemBar" data-col="${esc(id)}" role="group" aria-label="Preview entry from ${esc(col.name)}">${svg('cms', 11)} <span class="itemBarLabel" title="Preview entry from ${esc(col.name)}">Preview entry · ${esc(col.name)}</span>
-    <button data-col="${id}" data-i="${Math.max(0, at - 1)}" type="button" title="Previous item" aria-label="Previous preview entry"${at === 0 ? ' disabled' : ''}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m10 4-4 4 4 4"/></svg></button>
+    <button data-col="${id}" data-i="${Math.max(0, at - 1)}" type="button" title="Previous item" aria-label="Previous preview entry"${at === 0 ? ' disabled' : ''}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m10 4-4 4 4 4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <select data-col="${esc(id)}" aria-label="Preview entry from ${esc(col.name)}">${col.items.map((item,i) => `<option value="${i}"${i === at ? ' selected' : ''}>${esc(itemTitle(col,item))}${item.draft ? ' · Draft preview' : ''}</option>`).join('')}</select>
-    <button data-col="${id}" data-i="${Math.min(col.items.length - 1, at + 1)}" type="button" title="Next item" aria-label="Next preview entry"${at === col.items.length - 1 ? ' disabled' : ''}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 4 4 4-4 4"/></svg></button>
+    <button data-col="${id}" data-i="${Math.min(col.items.length - 1, at + 1)}" type="button" title="Next item" aria-label="Next preview entry"${at === col.items.length - 1 ? ' disabled' : ''}><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><path d="m6 4 4 4-4 4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
     <small aria-label="Entry ${at + 1} of ${col.items.length}">${at + 1}/${col.items.length}</small></span>`;
 }
 
-const PANEL_TITLE = { add: 'Add elements', layers: 'Page content', pages: 'Page settings & SEO', cms: 'Content' };
+/* E7: the panel is named for the rail button that opens it. */
+const PANEL_TITLE = { add: 'Add elements', layers: 'Page content', pages: 'Page settings & SEO', cms: 'CMS' };
 function renderPanelHead() {
   const h = $('#panelHead');
   if (!h) return;
@@ -7136,6 +7318,10 @@ function editComponent(cid) {
   else componentClose();
   render();
 }
+/* On a tablet the 1280px desktop frame fits at about a quarter of its size, too small to
+   edit, so the editor starts on the Tablet canvas there; the switcher still offers Desktop.
+   Only the starting point: resizing later never changes the canvas under someone's hands. */
+const startingDevice = dev => dev === 'desktop' && window.matchMedia?.('(max-width: 1024px)').matches ? 'tablet' : dev;
 function setDev(d) {
   state.ui.dev = d;
   $$('#devSeg button').forEach(b => {
@@ -7154,9 +7340,8 @@ function setDev(d) {
 function togglePreview() {
   if (editing.on) exitEdit();
   const on = document.body.classList.toggle('preview');
-  $('#previewBtn').innerHTML = on
-    ? svg('edit', 14)
-    : svg('eye', 14);
+  $('#previewBtn').innerHTML = (on ? svg('edit', 14) : svg('eye', 14))
+    + `<span class="collapseLabel">${on ? 'Edit' : 'Preview'}</span>`;
   $('#previewBtn').title = on ? 'Return to editing (⌘P)' : 'Preview your working draft (⌘P)';
   $('#previewBtn').setAttribute('aria-label', on ? 'Return to editing' : 'Preview your working draft');
   const current = canvasDocument();
@@ -7329,7 +7514,22 @@ let modalMotionVersion = 0;
    A layer that has started its exit already ignores the pointer, so it counts as closed:
    otherwise the workspace stays inert through the fade and a click there (Undo, Redo) is lost. */
 const layerOpen = el => !el.hidden && !el.hasAttribute('data-pc-motion-closing');
+/* The rail item whose dialog is open, and the title it opened with: another dialog that
+   replaces it in #modal must not inherit the highlight. */
+let railDialog = null;
+function syncRailDialog() {
+  const mask = $('#modal');
+  const current = railDialog && layerOpen(mask) && !mask.hasAttribute('data-pc-motion-closing')
+    && $('#mTitle').textContent === railDialog.title ? railDialog.button : null;
+  if (!current) railDialog = null;
+  $$('#leftRail button').forEach(b => {
+    b.classList.toggle('rail-dialog', b === current);
+    if (b === current) b.setAttribute('aria-current', 'true');
+    else b.removeAttribute('aria-current');
+  });
+}
 function syncDialogLayers() {
+  syncRailDialog();
   const modalOpen = layerOpen($('#modal'));
   const askOpen = layerOpen($('#ask'));
   const app = $('#app');
@@ -7338,13 +7538,23 @@ function syncDialogLayers() {
     if (on) { el.setAttribute('inert', ''); el.setAttribute('aria-hidden', 'true'); }
     else { el.removeAttribute('inert'); el.removeAttribute('aria-hidden'); }
   };
-  const settingsOpen = modalOpen && $('#modalBox').classList.contains('project-settings');
+  const settingsOpen = modalOpen && $('#modalBox').classList.contains('workspace');
   lock(app, askOpen || (modalOpen && !settingsOpen));
-  /* Settings occupies the workspace, but the visible tool rail remains navigation. */
+  /* A workspace (Settings, Media) occupies the work area, but the visible tool rail remains navigation. */
   $$('#app > :not(.main), #app > .main > :not(#leftRail)').forEach(el => lock(el, settingsOpen));
   $('#modalBox').setAttribute('aria-modal', settingsOpen ? 'false' : 'true');
   lock(modal, modalOpen && askOpen);
   lock($('#ask'), false);
+}
+/* E4: the dialog as a workspace beside the rail (Settings, the rail's Media library). Its
+   close control reads Back to builder, as Pages and Submissions do. */
+function setModalWorkspace(on) {
+  $('#modalBox').classList.toggle('workspace', !!on);
+  const close = $('#mClose');
+  close.classList.toggle('btn', !!on);
+  close.classList.toggle('iconbtn', !on);
+  close.setAttribute('aria-label', on ? 'Back to builder' : 'Close dialog');
+  syncDialogLayers();
 }
 function openModal(title, bodyHtml, footHtml, size) {
   clearPublicationFrames();
@@ -7353,6 +7563,8 @@ function openModal(title, bodyHtml, footHtml, size) {
   const wasHidden = mask.hidden || mask.hasAttribute('data-pc-motion-closing');
   if (wasHidden) modalReturnFocus = document.activeElement instanceof HTMLElement ? document.activeElement : null;
   box.className = 'modal pc-dialog' + (size ? ' ' + size : '');
+  const close = $('#mClose');
+  close.classList.remove('btn'); close.classList.add('iconbtn'); close.setAttribute('aria-label', 'Close dialog');
   $('#mTitle').textContent = title;
   $('#mBody').innerHTML = bodyHtml;
   $('#mFoot').innerHTML = footHtml || '';
@@ -7388,7 +7600,7 @@ const closeModal = afterClose => {
 $('#mClose').addEventListener('click', closeModal);
 $('#modal').addEventListener('pointerdown', e => { if (e.target.id === 'modal') closeModal(); });
 $('#modal').addEventListener('keydown', e => {
-  if ($('#modalBox').classList.contains('project-settings') && e.key !== 'Escape') return;
+  if ($('#modalBox').classList.contains('workspace') && e.key !== 'Escape') return;
   trapDialogKey(e, $('#modalBox'), closeModal);
 });
 
@@ -8034,9 +8246,9 @@ function projectModal() {
   const m = state.meta;
   const wordpressPageWasDirty = IS_WORDPRESS && typeof wordpressSaveState !== 'undefined'
     ? wordpressSaveState.dirty : false;
-  openModal(IS_WORDPRESS ? 'Pagecraft design settings' : 'Project settings', `
+  openModal(IS_WORDPRESS ? 'Pagecraft design settings' : SRV ? 'Design settings' : 'Project settings', `
     <div class="fgrid">
-      ${IS_WORDPRESS ? '' : `<div class="f"><label for="mName">Project name</label><input class="ctl" id="mName" value="${esc(PC_UI.projectIdentity(m.name, SRV?.name))}" maxlength="120">${SRV && !IS_TEMPLATE_DRAFT ? '<div class="pc-field-actions"><button class="btn" type="button" id="mSaveName">Save name</button></div>' : ''}</div>`}
+      ${IS_WORDPRESS ? '' : `<div class="f"><label for="mName">${SRV ? 'Site name' : 'Project name'}</label><input class="ctl" id="mName" value="${esc(PC_UI.projectIdentity(m.name, SRV?.name))}" maxlength="120">${SRV && !IS_TEMPLATE_DRAFT ? '<div class="pc-field-actions"><button class="btn" type="button" id="mSaveName">Save name</button></div>' : ''}</div>`}
       <div class="f"><label for="mMax">Container max width</label>${unitField('mMax', m.maxWidth, ['px', 'rem', '%', 'vw'])}</div>
       <div class="f"><label>Body font</label><div id="mFontBox"></div></div>
       <div class="f"><label>Heading font</label><div id="mHeadBox"></div></div>
@@ -8076,12 +8288,12 @@ function projectModal() {
 
   if (!IS_WORDPRESS) {
     $('#modalBox').classList.add('project-settings');
-    syncDialogLayers();
+    setModalWorkspace(true);
     const body = $('#mBody');
     const sections = [
       ['general', 'General', ['mName', 'mMax', 'mLang', 'mBase', 'mFavBox', 'mOgBox']],
       ['typography', 'Typography', ['mFontBox', 'mHeadBox', 'mSize', 'mStyles']],
-      ['colors', 'Colors', ['mColors']],
+      ['colors', 'Colours', ['mColors']],
       ['classes', 'Style classes', ['mClasses']],
       ['code', 'Custom code', ['mCss', 'mHeadHtml']],
       ['advanced', 'Advanced', ['mSelfHost']]
@@ -8135,9 +8347,15 @@ function projectModal() {
     }
     const advanced = $('#settings-advanced .settings-fields');
     const reset = document.createElement('div'); reset.className = 'settings-reset';
-    reset.innerHTML = '<h3>Reset content</h3><p>These actions replace your pages. Download a project backup first.</p><div class="settings-reset-actions"></div>';
-    reset.querySelector('div').append($('#mBlank'), $('#mReset')); advanced.append(reset);
-    $('#mFoot').insertAdjacentHTML('afterbegin', `<span class="note">${SRV ? 'Design changes save automatically. Use Save name to update the project name.' : 'Changes save automatically. Check the save status in the header.'}</span>`);
+    /* E17: a hosted site starts from a template or from blank, so "Reset to demo content"
+       (Pagecraft's own sample site) is not offered there. The backup the copy asks for is
+       one click away beside the action that needs it. */
+    if (SRV) $('#mReset').remove();
+    reset.innerHTML = '<h3>Reset content</h3><p>' + (SRV ? 'Starting an empty site replaces your pages.' : 'These actions replace your pages.') + ' Download a backup first to keep a copy.</p><div class="settings-reset-actions"><button class="btn" id="mBackup" type="button">Download backup</button></div>';
+    const resetActions = reset.querySelector('div');
+    resetActions.append(...[$('#mBlank'), $('#mReset')].filter(Boolean)); advanced.append(reset);
+    $('#mBackup').addEventListener('click', event => backupJson(event));
+    $('#mFoot').insertAdjacentHTML('afterbegin', `<span class="note">${SRV ? 'Design changes save automatically. Use Save name to update the site name.' : 'Changes save automatically. Check the save status in the header.'}</span>`);
     $('#mDone').textContent = 'Close';
   }
 
@@ -8274,7 +8492,7 @@ function projectModal() {
 
   const resetButton = $('#mReset');
   if (resetButton) resetButton.addEventListener('click', async () => {
-    if (!await askConfirm('Replace everything?', '<b>Your current pages are lost.</b> Export a project JSON first to keep them.', { ok: 'Replace with demo' })) return;
+    if (!await askConfirm('Replace everything?', '<b>Your current pages are lost.</b> Download a backup first to keep them.', { ok: 'Replace with demo' })) return;
     checkpoint('Replace with demo');
     seed(); selSet([]); closeModal(); render(); writeNow(); toast('Demo content restored');
   });
@@ -8468,7 +8686,7 @@ function helpModal() {
     ['Add an element below', '⇧↵ or the + on an edge'],
     ['Copy · cut · paste', '⌘C · ⌘X · ⌘V'],
     ['Copy · paste the <b>styling</b>', '⌘⇧C · ⌘⇧V'], ['Duplicate', '⌘D'], ['Delete', '⌫'],
-    ['Undo / redo', '⌘Z · ⌘⇧Z'], ['Back to one element, then the parent', 'esc'],
+    ['Undo / redo', '⌘Z · ⌘⇧Z'], ['Back to one element, then the parent', 'esc'], ['Clear the selection', '⇧esc'],
     ['Find and replace, across the project', '⌘F'],
     ...(HOST_FEATURES.preview ? [['Preview', '⌘P']] : []),
     ...(HOST_FEATURES.projectExport ? [['Export static HTML', '⌘E']] : []),
@@ -8507,12 +8725,26 @@ function helpModal() {
    Keep its recovery paths available through one compact menu, while the original buttons
    remain the capability and action source of truth. */
 function wireMoreTools() {
-  const button = $('#moreToolsBtn'), menu = $('#moreToolsPop');
+  wireTargetMenu($('#moreToolsBtn'), $('#moreToolsPop'), 'data-more-target', () => matchMedia('(max-width:767px)').matches);
+}
+/* E2: Share holds Client review and the live link from 768px up (below that, More tools does).
+   It is offered while either source button is, and a disabled item still shows why. */
+function wireShareMenu() {
+  const button = $('#shareMenuBtn'), menu = $('#shareMenuPop');
+  if (!button || !menu) return;
+  const sources = ['clientReviewBtn', 'shareBtn'].map(id => document.getElementById(id)).filter(Boolean);
+  const sync = () => { button.hidden = !sources.some(source => !source.hidden); };
+  sync();
+  const watch = new MutationObserver(sync);
+  sources.forEach(source => watch.observe(source, {attributes:true, attributeFilter:['hidden', 'disabled']}));
+  wireTargetMenu(button, menu, 'data-share-target', () => !matchMedia('(max-width:767px)').matches, true);
+}
+function wireTargetMenu(button, menu, attr, allowed, openWhenDisabled = false) {
   if (!button || !menu || button.dataset.wired) return;
   button.dataset.wired = '1';
-  const narrow = () => matchMedia('(max-width:767px)').matches;
-  const availableItems = () => $$('[data-more-target]', menu).filter(item => {
-    const target = document.getElementById(item.dataset.moreTarget);
+  const narrow = allowed;
+  const availableItems = () => $$('[' + attr + ']', menu).filter(item => {
+    const target = document.getElementById(item.getAttribute(attr));
     const available = !!target && !target.hidden;
     item.hidden = !available;
     item.disabled = !!target?.disabled;
@@ -8532,14 +8764,15 @@ function wireMoreTools() {
   const open = (last = false) => {
     if (!narrow()) return;
     const items = availableItems();
-    if (!items.length) return;
+    if (!items.length && !openWhenDisabled) return;
     const fx = PC_UI.installUiMotion();
     if (fx) fx.enter(menu, {kind:'popover'}); else menu.hidden = false;
     button.setAttribute('aria-expanded', 'true');
     const rect = button.getBoundingClientRect();
     menu.style.top = Math.max(4, rect.bottom + 4) + 'px';
     menu.style.right = Math.max(6, innerWidth - rect.right) + 'px';
-    items[last ? items.length - 1 : 0].focus({preventScroll:true});
+    if (items.length) items[last ? items.length - 1 : 0].focus({preventScroll:true});
+    else { menu.tabIndex = -1; menu.focus({preventScroll:true}); }
   };
   button.addEventListener('click', () => openNow() ? close(true) : open());
   button.addEventListener('keydown', event => {
@@ -8552,6 +8785,7 @@ function wireMoreTools() {
       event.preventDefault(); event.stopPropagation(); close(true, true); return;
     }
     const items = availableItems();
+    if (!items.length) return;
     const at = items.indexOf(document.activeElement);
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? items.length - 1
       : event.key === 'ArrowDown' ? (at + 1) % items.length
@@ -8560,8 +8794,8 @@ function wireMoreTools() {
     event.preventDefault(); items[next].focus({preventScroll:true});
   });
   menu.addEventListener('click', event => {
-    const item = event.target.closest('[data-more-target]');
-    const target = item && document.getElementById(item.dataset.moreTarget);
+    const item = event.target.closest('[' + attr + ']');
+    const target = item && document.getElementById(item.getAttribute(attr));
     if (!target || target.hidden || target.disabled) return;
     close(true, true);
     target.click();
@@ -8731,6 +8965,9 @@ function hotkey(e) {
   }
   if (k === 'escape') {
     if (IS_WORDPRESS && !$('#rightAux')?.hidden) { closeRightSurface(); return; }
+    /* C5: Escape walks up one level per press, so clearing a deep selection took a press per
+       ancestor. Shift+Escape clears it in one go. */
+    if (e.shiftKey) { if (state.ui.sel) { e.preventDefault(); select(null); } return; }
     /* one step per press: back to a single element first, then up the tree.
        Doing both at once would lose the set before you could see what you had. */
     if (multiOn()) { select(state.ui.sel); return; }
@@ -8845,6 +9082,7 @@ function bindTop() {
   wireHistory();
   $('#helpBtn').addEventListener('click', helpModal);
   wireMoreTools();
+  wireShareMenu();
   /* Extracted so anything can open a panel, not only a click on the rail — starting
      an empty site sends you to Add, which is the only thing left to do. */
   let submissionsFrame = null;
@@ -8934,9 +9172,10 @@ function bindTop() {
      place: every site has one, and its title and description are content. */
   if (SRV && !canStructure()) showPanel('pages');
   $$('#leftRail button').forEach(b => b.addEventListener('click', () => {
-    if (!$('#modal').hidden && $('#modalBox').classList.contains('project-settings')) {
+    if (!$('#modal').hidden && $('#modalBox').classList.contains('workspace')) {
+      const same = railDialog && railDialog.button === b;
       closeModal();
-      if (b.dataset.act === 'project') return;
+      if (same) return;
     }
     /* Media and Project open dialogs rather than swapping the panel, so they set
        neither `state.ui.tab` nor the `on` treatment — the panel behind them has not
@@ -8947,8 +9186,15 @@ function bindTop() {
     closeSubmissions();
     closePages();
     if (b.dataset.t) document.body.classList.remove('cms-open');
-    const dialog = { media: mediaModal, project: projectModal, account: accountDialog }[b.dataset.act];
-    if (dialog) { dialog(); return; }
+    const dialog = { media: () => mediaModal(true), project: projectModal, account: accountDialog }[b.dataset.act];
+    if (dialog) {
+      dialog();
+      if (b.dataset.act !== 'account' && layerOpen($('#modal'))) {
+        railDialog = {button: b, title: $('#mTitle').textContent};
+        syncRailDialog();
+      }
+      return;
+    }
     if (b.dataset.t === 'pages') { openPages(); return; }
     /* A second press on the active rail item dismisses the narrow drawer. Desktop
        keeps the stable workbench behavior. */
@@ -8983,6 +9229,7 @@ HOOKS.note = msg => toast(msg);
   $('#clientReviewBtn').hidden = !SRV || IS_WORDPRESS || IS_TEMPLATE_DRAFT || SRV.role !== 'owner' || !!SRV.editorSessionToken;
   $('#clientReviewBtn').addEventListener('click', clientReviewModal);
   renderPalette();
+  state.ui.dev = startingDevice(state.ui.dev);
   setDev(state.ui.dev);
   if (loadBlocked) stamp('Not saving', true);
   else stamp(IS_WORDPRESS ? 'WordPress draft ready' : (SRV ? 'Draft ready' : 'Ready'), false);

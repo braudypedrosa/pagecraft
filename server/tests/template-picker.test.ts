@@ -88,14 +88,26 @@ const visibleCards = (document: Document) => [
   ...document.querySelectorAll<HTMLElement>("[data-template-card]"),
 ].filter(card => !card.hidden);
 
-test("template picker renders the five named templates and represented facets", async () => {
+test("template picker renders the twelve named templates and represented facets", async () => {
   const { document } = await renderPicker();
   const names = [...document.querySelectorAll("[data-template-card] strong")]
     .map(node => node.textContent);
   a.deepEqual(names, [
+    "ALDER & SILT · Landscape Architecture",
     "Common Ground · Architecture Studio",
+    "Bramble Vet · Veterinary Clinic",
     "Marea · Coastal Stays",
+    "Sorrel & Stone · Culinary School",
+    "Linden Dental · Dental Clinic",
+    "Devon Park · Systems Engineer",
+    "Fieldwork Radio · Podcast & Live Show",
     "Northline · Creative Studio",
+    "Kairn Climbing · Bouldering Gym",
+    "KESTREL · Electric Cargo Mobility",
+    "Maren & Tomás · Destination Wedding",
+    "MASUDA / 04 · Titanium Eyewear",
+    "MERCER QUINN · Patent & AI Litigation",
+    "SORAIA · Thermal Bathhouse",
     "Salt House · Holiday Homes",
     "Stillwood · Cabin Retreat",
   ]);
@@ -106,6 +118,10 @@ test("template picker renders the five named templates and represented facets", 
       ["", "All industries"],
       ["architecture-design", "Architecture & Design"],
       ["creative-services", "Creative Services"],
+      ["education-and-learning", "Education & Learning"],
+      ["food-and-drink", "Food & Drink"],
+      ["health-and-wellness", "Health & Wellness"],
+      ["professional-services", "Professional Services"],
       ["travel-hospitality", "Travel & Hospitality"],
     ],
   );
@@ -116,6 +132,7 @@ test("template picker renders the five named templates and represented facets", 
       ["", "All site types"],
       ["accommodation", "Accommodation"],
       ["business", "Business"],
+      ["education", "Education"],
       ["portfolio", "Portfolio"],
     ],
   );
@@ -131,7 +148,14 @@ test("search and facets combine, include aliases, and clear a zero-result state"
   setControl(search, "architect", Event);
   a.deepEqual(
     visibleCards(document).map(card => card.querySelector("strong")?.textContent),
-    ["Common Ground · Architecture Studio"],
+    [
+      "ALDER & SILT · Landscape Architecture",
+      "Common Ground · Architecture Studio",
+      "KESTREL · Electric Cargo Mobility",
+      "MASUDA / 04 · Titanium Eyewear",
+      "MERCER QUINN · Patent & AI Litigation",
+      "SORAIA · Thermal Bathhouse",
+    ],
   );
   setControl(search, "", Event);
   setControl(industry, "travel-hospitality", Event);
@@ -158,7 +182,7 @@ test("search and facets combine, include aliases, and clear a zero-result state"
   a.equal(siteType.value, "");
   a.equal(industry.parentElement?.querySelector(".pc-custom-select-trigger span")?.textContent, "All industries");
   a.equal(siteType.parentElement?.querySelector(".pc-custom-select-trigger span")?.textContent, "All site types");
-  a.equal(visibleCards(document).length, 5);
+  a.equal(visibleCards(document).length, 17);
   a.equal(radios.filter(radio => radio.checked).length, 1);
   a.equal(next.disabled, false);
   a.equal(document.activeElement, search);
@@ -172,7 +196,7 @@ test("filter selection and site details survive Back without a hidden submission
   const visible = visibleCards(document);
   a.equal(visible.length, 1);
   const northline = visible[0].querySelector<HTMLInputElement>("input")!;
-  a.equal(northline.value, "independent-studio@2.0.9");
+  a.equal(northline.value, "independent-studio@2.0.10");
   a.equal(northline.checked, true);
   a.ok([...document.querySelectorAll<HTMLInputElement>('input[name="premadeTemplate"]')]
     .filter(radio => radio !== northline)
@@ -186,7 +210,7 @@ test("filter selection and site details survive Back without a hidden submission
   );
   a.equal(
     document.querySelector<HTMLInputElement>("[data-site-template]")?.value,
-    "independent-studio@2.0.9",
+    "independent-studio@2.0.10",
   );
   const name = document.querySelector<HTMLInputElement>('[name="name"]')!;
   const slug = document.querySelector<HTMLInputElement>('[name="slug"]')!;

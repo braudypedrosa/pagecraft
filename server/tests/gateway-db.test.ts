@@ -7,11 +7,13 @@
 import { afterAll, beforeAll, test, vi } from 'vitest';
 import a from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { PGlite, type Transaction } from '@electric-sql/pglite';
 import { splitGatewayBlob } from '../src/gateway-blobs.ts';
 import { GatewayStore, PagecraftGateway } from '../src/store-gateway.ts';
+import { GatewayFounderCrmStore } from '../src/founder-crm-store.ts';
 import { FREE_PLAN, PRO_PLAN } from '../../supabase/functions/pagecraft-db/plan-entitlements.ts';
 
 type Query = (text: string, params: unknown[]) => Promise<{ rows: Record<string, unknown>[] }>;
@@ -23,10 +25,14 @@ const harness = vi.hoisted(() => ({
   statements: [] as string[],
   failWhen: null as RegExp | null,
   failOnceWhen: null as RegExp | null,
+  afterQuery: null as null | ((text: string) => Promise<void>),
   postgresOptions: null as null | Record<string, unknown>,
   files: new Map<string, Uint8Array>(),
+  removeError: null as null | { message: string },
+  removeCalls: [] as string[][],
   deletedAuthUsers: [] as string[],
   deleteUserError: null as null | { message: string },
+  afterUpload: null as null | ((path: string) => Promise<void> | void),
 }));
 
 vi.mock('jsr:@supabase/functions-js@2.111.0/edge-runtime.d.ts', () => ({}));
@@ -49,11 +55,19 @@ vi.mock('npm:@supabase/supabase-js@2.112.4', () => ({
     storage: {
       from: () => ({
         upload: async (path: string, bytes: Uint8Array) => {
-          if (harness.files.has(path)) return { data: null, error: { message: 'The resource already exists' } };
-          harness.files.set(path, bytes);
-          return { data: { path }, error: null };
+          harness.statements.push(`storage.upload ${path}`);
+          const existed = harness.files.has(path);
+          if (!existed) harness.files.set(path, bytes);
+          const after = harness.afterUpload;
+          harness.afterUpload = null;
+          await after?.(path);
+          return existed
+            ? { data: null, error: { message: 'The resource already exists' } }
+            : { data: { path }, error: null };
         },
         remove: async (paths: string[]) => {
+          harness.removeCalls.push(paths);
+          if (harness.removeError) return { data: null, error: harness.removeError };
           for (const path of paths) harness.files.delete(path);
           return { data: [], error: null };
         },
@@ -107,7 +121,10 @@ function postgresShape(query: Query): unknown {
         code: '40001', detail: 'Key (secret_column)=(private-value) is locked.',
       }));
     }
-    return query(text, params).then(result => result.rows, error => { throw asPostgresError(error); });
+    return query(text, params).then(async result => {
+      await harness.afterQuery?.(text);
+      return result.rows;
+    }, error => { throw asPostgresError(error); });
   };
   return Object.assign(tag, {
     json: (value: unknown) => ({ json: value }),
@@ -722,6 +739,45 @@ test('account deletion reports a profile whose Auth user could not be removed', 
   a.equal(await count('select * from users where id=$1', [user]), 0);
 });
 
+test('account deletion durably retries owned library object cleanup after Storage recovers', async () => {
+  const user = 'gw-library-leaver', library = randomUUID();
+  const path = `libraries/${library}/${H(7)}.webp`;
+  await db.query(`insert into users (id, email) values ($1, $2)`, [user, 'gw-library-leaver@example.test']);
+  await db.query(`insert into libraries (id, owner_id, name) values ($1, $2, 'Owned kit')`, [library, user]);
+  await db.query(`insert into library_assets
+    (library_id, id, name, type, w, h, storage_path, stored_bytes)
+    values ($1, $2, 'Cover', 'image/webp', 1, 1, $3, 3)`, [library, H(7), path]);
+  harness.files.set(path, new Uint8Array([1, 2, 3]));
+  harness.removeError = { message: 'Storage unavailable' };
+  try {
+    a.equal((await operation('auth.deleteAccount', { userId: user })).body.status, 'deleted');
+  } finally {
+    harness.removeError = null;
+  }
+  a.equal(await count(`select * from libraries where id=$1`, [library]), 0, 'database rows cascade');
+  a.equal(await count(`select * from storage_deletion_outbox where path=$1`, [path]), 1, 'object path survives for retry');
+  a.equal(harness.files.has(path), true, 'failed Storage removal is not reported as complete');
+  const queued = (await db.query<{ attempts: number; last_error: string }>(
+    `select attempts, last_error from storage_deletion_outbox where path=$1`, [path],
+  )).rows[0];
+  a.deepEqual(queued, { attempts: 1, last_error: 'Storage unavailable' });
+  for (const role of ['anon', 'authenticated']) {
+    const permission = await db.query<{ allowed: boolean }>(
+      `select has_table_privilege($1, 'storage_deletion_outbox', 'SELECT') as allowed`, [role],
+    );
+    a.equal(permission.rows[0].allowed, false, `${role} cannot read cleanup paths`);
+  }
+  a.equal((await db.query<{ enabled: boolean }>(
+    `select relrowsecurity as enabled from pg_class where oid='storage_deletion_outbox'::regclass`,
+  )).rows[0].enabled, true);
+
+  await db.query(`update storage_deletion_outbox set next_attempt_at=now() where path=$1`, [path]);
+  const retried = await operation('storage.drainDeletionOutbox', { worker: 'gateway-test-retry', limit: 10 });
+  a.deepEqual(retried.body, { processed: 1, deleted: 1, pending: 0 });
+  a.equal(harness.files.has(path), false);
+  a.equal(await count(`select * from storage_deletion_outbox where path=$1`, [path]), 0);
+});
+
 test('a client running against the gateway reaches the deletion actions', async () => {
   const user = 'gw-client-leaver';
   await db.query('insert into users (id, email, auth_user_id) values ($1, $2, $3)', [user, 'gw-client@example.test', 'auth-gw-client']);
@@ -790,6 +846,35 @@ test('plan grants refuse invalid input and unknown accounts', async () => {
   a.equal(await count(`select * from plan_grants where user_id='nobody'`), 0);
 });
 
+test('stale plan recompute paginates every paid account and skips a concurrently deleted row', async () => {
+  await db.exec(`
+    insert into users (id, email, plan, plan_source)
+    select 'page-' || lpad(n::text, 4, '0'), 'page-' || n || '@billing.test', 'launch', 'grant'
+    from generate_series(0, 1000) n;
+  `);
+  const paged = await operation('plan.recomputeStale', {});
+  a.equal(paged.status, 200, JSON.stringify(paged.body));
+  a.ok(Number(paged.body.checked) >= 1001);
+  a.equal(await count(`select * from users where id like 'page-%' and plan <> 'free'`), 0);
+
+  await db.exec(`
+    insert into users (id, email, plan, plan_source) values
+      ('zz-stale-a', 'zz-stale-a@billing.test', 'launch', 'grant'),
+      ('zz-stale-delete', 'zz-stale-delete@billing.test', 'launch', 'grant'),
+      ('zz-stale-z', 'zz-stale-z@billing.test', 'launch', 'grant');
+  `);
+  harness.afterQuery = async text => {
+    if (!/select id from users\s+where plan <> 'free'/.test(text)) return;
+    harness.afterQuery = null;
+    await db.query(`delete from users where id='zz-stale-delete'`);
+  };
+  const concurrent = await operation('plan.recomputeStale', {});
+  harness.afterQuery = null;
+  a.equal(concurrent.status, 200, JSON.stringify(concurrent.body));
+  a.equal(await count(`select * from users where id in ('zz-stale-a','zz-stale-z') and plan <> 'free'`), 0,
+    'the deleted row does not abandon later accounts');
+});
+
 test('billing and plan tables are inaccessible to client roles', async () => {
   for (const table of ['plan_grants', 'billing_customers', 'billing_subscriptions', 'billing_events', 'crm_contacts']) {
     for (const role of ['anon', 'authenticated']) {
@@ -801,13 +886,70 @@ test('billing and plan tables are inaccessible to client roles', async () => {
   }
 });
 
+const CRM_ACCOUNT = randomUUID();
+test('CRM contacts keep the file store rules: revisions, one-time account link, uniqueness', async () => {
+  await db.query(`insert into users (id, email) values ($1, $2)`, [CRM_ACCOUNT, 'owner@crm.test']);
+  const crm = new GatewayFounderCrmStore(client());
+  const base = { accountId: null, name: 'Ada', email: 'Ada@Lead.test', company: 'Acme', stage: 'lead' as const,
+    source: 'referral' as const, notes: '', followUpOn: '2026-12-01', isTest: false };
+  const created = await crm.put(base);
+  a.equal(created.email, 'ada@lead.test');
+  a.equal(created.revision, 1);
+  a.equal(created.followUpOn, '2026-12-01');
+  a.match(created.id, /^[0-9a-f-]{36}$/);
+
+  const updated = await crm.put({ ...base, id: created.id, expectedRevision: 1, stage: 'contacted' });
+  a.equal(updated.revision, 2);
+  a.equal(updated.stage, 'contacted');
+  a.equal(updated.createdAt, created.createdAt);
+
+  await a.rejects(crm.put({ ...base, id: created.id, expectedRevision: 1 }), (error: any) => error.code === 'conflict');
+  await a.rejects(crm.put({ ...base, name: 'Twin' }), (error: any) => error.code === 'duplicate');
+  await a.rejects(crm.put({ ...base, id: randomUUID(), expectedRevision: 1 }), (error: any) => error.code === 'conflict');
+  await a.rejects(crm.put({ ...base, id: created.id, expectedRevision: 2, email: 'owner@crm.test', accountId: CRM_ACCOUNT }),
+    (error: any) => error.code === 'conflict' && /email does not match/.test(error.message));
+
+  const lead = await crm.put({ ...base, email: 'owner@crm.test', name: 'Owner' });
+  const linked = await crm.put({ ...base, id: lead.id, expectedRevision: 1, email: 'owner@crm.test', name: 'Owner', accountId: CRM_ACCOUNT });
+  a.equal(linked.accountId, CRM_ACCOUNT);
+  await a.rejects(crm.put({ ...base, id: lead.id, expectedRevision: 2, email: 'owner@crm.test', name: 'Owner', accountId: null }),
+    (error: any) => error.code === 'conflict' && /cannot be changed/.test(error.message));
+  await a.rejects(crm.put({ ...base, email: 'ghost@crm.test', accountId: randomUUID() }), (error: any) => error.code === 'invalid');
+
+  const listed = await crm.list();
+  a.deepEqual(listed.map(row => row.email), ['ada@lead.test', 'owner@crm.test']);
+  a.equal((await call('crm.contacts.put', { contact: { ...base, email: 'NOT-LOWER@x.test' } })).body.code, 'CRM_INVALID');
+});
+
+test('the contacts file is imported once and kept as a backup', async () => {
+  const dir = mkdtempSync(join(tmpdir(), 'crm-import-'));
+  const file = join(dir, 'contacts.json');
+  const id = randomUUID(), clash = randomUUID();
+  const row = (rowId: string, email: string, accountId: string | null) => ({
+    id: rowId, accountId, name: 'Imported', email, company: '', stage: 'qualified', source: 'direct', notes: 'kept',
+    followUpOn: null, isTest: true, createdAt: '2025-01-02T03:04:05.000Z', updatedAt: '2025-02-03T04:05:06.000Z', revision: 4,
+  });
+  writeFileSync(file, JSON.stringify([row(id, 'imported@crm.test', randomUUID()), row(clash, 'ada@lead.test', null)]), { mode: 0o600 });
+  const crm = new GatewayFounderCrmStore(client(), { importFrom: file });
+  const listed = await crm.list();
+  const imported = listed.find(contact => contact.id === id)!;
+  a.deepEqual({ ...imported }, { ...row(id, 'imported@crm.test', null) }, 'fields, timestamps and revision survive; a missing account link is dropped');
+  a.equal(listed.filter(contact => contact.email === 'ada@lead.test').length, 1, 'an existing email is skipped, not overwritten');
+  a.equal(existsSync(file), false);
+  a.equal(existsSync(`${file}.imported`), true);
+  await crm.list();
+  a.equal(await count(`select * from crm_contacts where id::text = $1`, [id]), 1);
+  rmSync(dir, { recursive: true, force: true });
+});
+
 test('Paddle subscription events apply once, in order, to the account their checkout named', async () => {
   const userId = randomUUID(), other = randomUUID();
+  const clock = Date.now(), at = (hours: number) => new Date(clock + hours * 60 * 60 * 1000).toISOString();
   await db.query(`insert into users (id, email, name) values ($1, 'Payer@Billing.test', 'Pat Payer'), ($2, 'other@billing.test', '')`, [userId, other]);
   const event = (patch: Record<string, unknown> = {}) => ({
     environment: 'sandbox', eventId: `evt_${randomUUID().replace(/-/g, '').slice(0, 26)}`, eventType: 'subscription.created',
-    occurredAt: '2026-11-19T01:00:00.000Z', subscriptionId: 'sub_01billingtest0001', customerId: 'ctm_01billingtest0001',
-    userId, priceId: 'pri_01launchmonthly01', plan: 'launch', status: 'active', currentPeriodEnd: '2026-12-19T01:00:00.000Z',
+    occurredAt: at(-4), subscriptionId: 'sub_01billingtest0001', customerId: 'ctm_01billingtest0001',
+    userId, priceId: 'pri_01launchmonthly01', plan: 'launch', status: 'active', currentPeriodEnd: at(24 * 30),
     scheduledChange: null, ...patch,
   });
   const plan = async (id = userId) => (await db.query<{ plan: string; plan_source: string }>(`select plan, plan_source from users where id=$1`, [id])).rows[0];
@@ -821,30 +963,132 @@ test('Paddle subscription events apply once, in order, to the account their chec
   a.deepEqual(contact, [{ stage: 'customer', email: 'payer@billing.test', account_id: userId }], 'a paying account becomes a CRM customer');
 
   a.equal((await operation('billing.applySubscription', first)).body.outcome, 'duplicate');
-  const older = await operation('billing.applySubscription', event({ occurredAt: '2026-11-19T00:00:00.000Z', status: 'canceled' }));
+  const older = await operation('billing.applySubscription', event({ occurredAt: at(-5), status: 'canceled' }));
   a.equal(older.body.outcome, 'stale', 'an older event never overwrites newer state');
   a.equal((await plan()).plan, 'launch');
 
-  const moved = await operation('billing.applySubscription', event({ occurredAt: '2026-11-19T02:00:00.000Z', userId: other }));
+  const moved = await operation('billing.applySubscription', event({ occurredAt: at(-3), userId: other }));
   a.equal(moved.body.outcome, 'refused', 'custom data cannot move a subscription to another account');
   a.equal((await plan(other)).plan, 'free');
-  const stolenCustomer = await operation('billing.applySubscription', event({ subscriptionId: 'sub_01billingtest0002', userId: other, occurredAt: '2026-11-19T02:30:00.000Z' }));
+  const stolenCustomer = await operation('billing.applySubscription', event({ subscriptionId: 'sub_01billingtest0002', userId: other, occurredAt: at(-2), }));
   a.equal(stolenCustomer.body.outcome, 'refused', 'a customer stays with its first account');
   const nobody = await operation('billing.applySubscription', event({ subscriptionId: 'sub_01billingtest0003', customerId: 'ctm_01billingtest0003', userId: null }));
   a.equal(nobody.body.outcome, 'refused');
 
-  await operation('billing.applySubscription', event({ occurredAt: '2026-11-19T03:00:00.000Z', status: 'past_due' }));
+  await operation('billing.applySubscription', event({ occurredAt: at(-1), status: 'past_due' }));
   a.equal((await plan()).plan, 'launch', 'past due keeps the plan during the grace window');
   await db.query(`update billing_subscriptions set status_changed_at = now() - interval '8 days' where paddle_subscription_id='sub_01billingtest0001'`);
   const stale = await operation('plan.recomputeStale', {});
   a.ok(stale.body.changed >= 1);
   a.deepEqual(await plan(), { plan: 'free', plan_source: 'free' }, 'the periodic recompute ends the grace window');
 
-  const canceled = await operation('billing.applySubscription', event({ occurredAt: '2026-11-19T04:00:00.000Z', status: 'canceled' }));
+  const canceled = await operation('billing.applySubscription', event({ occurredAt: at(0), status: 'canceled' }));
   a.equal(canceled.body.outcome, 'applied');
   a.equal((await plan()).plan, 'free');
   a.equal(await count(`select * from billing_events where error is not null`), 3);
   for (const bad of [{ plan: 'free' }, { environment: 'prod' }, { status: 'gone' }, { eventId: 'nope' }, { occurredAt: 'later' }]) {
     a.equal((await call('billing.applySubscription', event(bad))).status, 400, JSON.stringify(bad));
   }
+});
+
+test('media uploads write the file before taking the owner lock, so one account\'s uploads do not queue', async () => {
+  await siteWithOwner('unlocked-site', 'owner-unlocked');
+  const libraryId = randomUUID();
+  await operation('library.create', { id: libraryId, ownerId: 'owner-unlocked', name: 'Kit' });
+  const lockedBeforeUpload = () => {
+    const upload = harness.statements.findIndex(text => text.startsWith('storage.upload '));
+    const lock = harness.statements.findIndex(text => /from users where id = \$1 for update/.test(text));
+    a.ok(upload >= 0 && lock >= 0, harness.statements.join('\n'));
+    return lock < upload;
+  };
+
+  const siteBytes = webp(41);
+  harness.statements.length = 0;
+  const site = await call('asset.putBlob', { asset: {
+    id: 'unlocked-photo', siteId: 'unlocked-site', ownerId: 'owner-unlocked', name: 'Photo.webp',
+    type: 'image/webp', w: 8, h: 8, contentHash: hex(siteBytes), blob: await stage(siteBytes),
+  } });
+  a.equal(site.status, 200, JSON.stringify(site.body));
+  a.equal(lockedBeforeUpload(), false, 'site media is written to Storage before the owner lock');
+  a.ok(harness.files.has(String((site.body.data as { storage_path: string }).storage_path)));
+
+  const libraryBytes = webp(42);
+  harness.statements.length = 0;
+  const library = await call('library.asset.putBlob', {
+    libraryId, ownerId: 'owner-unlocked', id: hex(libraryBytes), name: 'kit.webp', type: 'image/webp',
+    w: 8, h: 8, blob: await stage(libraryBytes),
+  });
+  a.equal(library.status, 200, JSON.stringify(library.body));
+  a.equal(lockedBeforeUpload(), false, 'library media is written to Storage before the owner lock');
+  a.ok(harness.files.has(`libraries/${libraryId}/${hex(libraryBytes)}.webp`));
+  a.equal(harness.statements.filter(text => /from users where id = \$1 for update/.test(text)).length, 1,
+    'a successful upload takes the owner lock once');
+});
+
+test('an upload refused by the quota removes the file it wrote early', async () => {
+  await siteWithOwner('refused-site', 'owner-refused');
+  const libraryId = randomUUID();
+  await operation('library.create', { id: libraryId, ownerId: 'owner-refused', name: 'Kit' });
+  const before = new Set(harness.files.keys());
+  const siteBytes = webp(43);
+  const site = await call('asset.putBlob', { asset: {
+    id: 'refused-photo', siteId: 'refused-site', ownerId: 'owner-refused', name: 'Photo.webp',
+    type: 'image/webp', w: 8, h: 8, contentHash: hex(siteBytes), blob: await stage(siteBytes), limitBytes: 1,
+  } });
+  a.equal(site.status, 409);
+  a.equal(site.body.code, 'STORAGE_LIMIT');
+  const libraryBytes = webp(44);
+  const library = await call('library.asset.putBlob', {
+    libraryId, ownerId: 'owner-refused', id: hex(libraryBytes), name: 'kit.webp', type: 'image/webp',
+    w: 8, h: 8, blob: await stage(libraryBytes), limitBytes: 1,
+  });
+  a.equal(library.status, 409);
+  a.deepEqual([...harness.files.keys()].filter(path => !before.has(path)), [],
+    'no file is left behind without a row');
+});
+
+test('a file released by another upload between the two steps is written again under the lock', async () => {
+  await siteWithOwner('vanish-site', 'owner-vanish');
+  const bytes = webp(45);
+  const asset = {
+    id: 'vanish-photo', siteId: 'vanish-site', ownerId: 'owner-vanish', name: 'Photo.webp',
+    type: 'image/webp', w: 8, h: 8, contentHash: hex(bytes), blob: await stage(bytes),
+  };
+  const first = await call('asset.putBlob', { asset });
+  const path = String((first.body.data as { storage_path: string }).storage_path);
+  // The file is there but no row holds it, like a concurrent upload that is about to fail.
+  await db.query(`delete from assets where id = 'vanish-photo'`);
+  a.ok(harness.files.has(path));
+  harness.afterUpload = (uploaded) => { harness.files.delete(uploaded); };
+  const second = await call('asset.putBlob', { asset });
+  a.equal(second.status, 200, JSON.stringify(second.body));
+  a.ok(harness.files.has(path), 'the saved row has its file');
+  a.equal(await count(`select * from assets where storage_path = '${path}'`), 1);
+});
+
+test('a failed upload keeps a file that a concurrent upload\'s row claimed', async () => {
+  await siteWithOwner('claimed-site', 'owner-claimed');
+  const bytes = webp(46);
+  const asset = {
+    id: 'claimed-photo', siteId: 'claimed-site', ownerId: 'owner-claimed', name: 'Photo.webp',
+    type: 'image/webp', w: 8, h: 8, contentHash: hex(bytes), blob: await stage(bytes),
+  };
+  let path = '';
+  // Right after this call writes the file, another upload commits a row that points at it.
+  harness.afterUpload = async (uploaded) => {
+    path = uploaded;
+    await db.query(`insert into assets (id, site_id, name, type, w, h, owner_id, storage_path, stored_bytes)
+      values ('claimed-other', 'claimed-site', 'Other.webp', 'image/webp', 8, 8, 'owner-claimed', $1, $2)`,
+    [`${uploaded}.other`, bytes.byteLength]);
+    await db.query(`update assets set storage_path = $1 where id = 'claimed-other'`, [uploaded]);
+  };
+  harness.failWhen = /insert into assets/;
+  let failed;
+  try {
+    failed = await call('asset.putBlob', { asset });
+  } finally {
+    harness.failWhen = null;
+  }
+  a.equal(failed.status, 500);
+  a.ok(path && harness.files.has(path), 'the other row still has its file');
 });

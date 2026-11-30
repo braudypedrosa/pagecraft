@@ -38,13 +38,14 @@ const PAL: { g: string; items: [string, string][] }[] = [
          offered "Box" and a dropdown would hide two layouts this editor never had behind a
          control nobody would open. */
       ['flex', 'Flex'], ['grid', 'Grid'], ['box', 'Box'], ['linkbox', 'Link block'],
-      ['slider', 'Slider'], ['list', 'Collection']
+      ['slider', 'Slider'], ['marquee', 'Marquee'], ['list', 'Collection']
     ]
   },
   {
     g: 'Content', items: [
       ['heading', 'Heading'], ['text', 'Rich text'], ['quote', 'Quote'], ['table', 'Table'], ['code', 'Code'],
-      ['image', 'Image'], ['gallery', 'Gallery'], ['video', 'Video'], ['icon', 'Icon']
+      ['image', 'Image'], ['gallery', 'Gallery'], ['compare', 'Image compare'], ['video', 'Video'], ['audio', 'Audio'],
+      ['timeline', 'Timeline'], ['progress', 'Progress bars'], ['icon', 'Icon']
     ]
   },
   {
@@ -52,11 +53,44 @@ const PAL: { g: string; items: [string, string][] }[] = [
        Accordion sits with the Form: both are things a visitor operates. */
     g: 'Interactive', items: [
       ['button', 'Button'], ['nav', 'Nav menu'], ['crumbs', 'Breadcrumb'], ['form', 'Form'], ['accordion', 'Accordion'],
-      ['tabs', 'Tabs'], ['embed', 'Embed']
+      ['tabs', 'Tabs'], ['countdown', 'Countdown'], ['filter', 'Tag filter'], ['embed', 'Embed']
+    ]
+  },
+  {
+    /* Built for one job each, so they stay out of the way of the everyday elements above. */
+    g: 'Special blocks', items: [
+      ['slotpicker', 'Booking request'], ['dockbar', 'Docked bar'], ['tiers', 'Pricing table'], ['qapills', 'Question pills'],
+      ['roster', 'Team spotlight'], ['clocks', 'Office clocks'], ['hotspot', 'Image hotspots'], ['strips', 'Expanding strips'],
+      ['switcher', 'Stage switcher'], ['scrolly', 'Sticky steps'], ['chapters', 'Chapter frame'], ['exhibit', 'Exhibit index'], ['arches', 'Fanned arches'], ['reel', 'Reel slider'], ['grow', 'Grow carousel'], ['deck', 'Card deck'], ['metrics', 'Odometer metrics'], ['spotlight', 'Spotlight cards'], ['terminal', 'Command terminal'], ['tilt', '3D tilt cards'], ['flip', '3D flip cards']
     ]
   },
   { g: 'Spacing', items: [['divider', 'Divider'], ['spacer', 'Spacer']] }
 ];
+
+/** What each special block is for, so its name does not have to say it. */
+export const PURPOSE: Record<string, string> = {
+  slotpicker: 'Visitors choose a service, guests and time, then send a request you confirm.',
+  dockbar: 'A short form in one row, for a hero or page top.',
+  tiers: 'Plans side by side, with an optional currency switch.',
+  qapills: 'A short FAQ with one answer showing at a time.',
+  roster: 'Introduce a few people, one large profile at a time.',
+  clocks: 'Office addresses with the local time and open hours.',
+  hotspot: 'Pins on an image that open short notes.',
+  strips: 'Photos that widen when selected.',
+  switcher: 'Steps that change a large image and caption.',
+  scrolly: 'An image that stays in view and changes as visitors read.',
+  chapters: 'A large image sequence that plays by itself, with titles.',
+  exhibit: 'A project list that previews an image on hover.',
+  arches: 'Up to five photos in a decorative fan of arches.',
+  reel: 'A 3D coverflow of portrait reels; with video, only the active reel plays.',
+  grow: 'An endless card strip where the hovered card grows and its neighbours part evenly.',
+  deck: 'A swipeable stack of tilted cards that peel off and cycle to the back.',
+  metrics: 'Scroll-triggered KPI counters with rolling odometer digits.',
+  spotlight: 'A feature card grid with a cursor-following radial border and surface glow.',
+  terminal: 'A tabbed command terminal with live typing output and one-click copy.',
+  tilt: 'Visual cards that tilt in 3D with a cursor-tracking specular glare sweep.',
+  flip: 'Front-and-back 3D cards that flip on click or hover to reveal details.'
+};
 
 /* Quick add (the + on a selected element's edges) offers these first, and searches the whole
    palette with the same words the Add panel's search understands. */
@@ -93,6 +127,34 @@ const ALIASES: Record<string, string> = {
   box: 'layout container wrapper',
   linkbox: 'layout clickable card link',
   slider: 'carousel slideshow',
+  marquee: 'ticker ribbon scrolling logos strip',
+  audio: 'podcast player sound mp3 track episode',
+  countdown: 'timer event deadline clock launch',
+  filter: 'tags category tabs portfolio schedule',
+  compare: 'before after slider diff image comparison',
+  timeline: 'steps roadmap milestones process phases',
+  progress: 'bars meters benchmark stats percentages',
+  hotspot: 'annotations pins diagram map callouts popover',
+  strips: 'expanding strips accordion gallery showcase panels',
+  switcher: 'stage visual switcher process steps showcase tabs',
+  exhibit: 'monograph ledger hover preview index projects exhibitions',
+  scrolly: 'sticky scroll steps narrative scrollytelling sequence',
+  clocks: 'office locations time zones local time world clock addresses',
+  roster: 'team leadership partners spotlight directory members bios',
+  tiers: 'pricing plans retainers currency switcher usd eur gbp rates',
+  qapills: 'faq questions pills answers selector help desk',
+  dockbar: 'form enquiry intake lead contact bar horizontal hero dock',
+  arches: 'fanned arc collage arch showcase triptych wellness hero',
+  reel: 'reel slider 3d coverflow carousel portrait video stories',
+  grow: 'grow carousel hover strip cards endless marquee ambient backdrop',
+  deck: 'card deck swipe stack tilted cards peel gallery shuffle',
+  metrics: 'odometer metrics stats counter kpi numbers rolling digits',
+  spotlight: 'spotlight feature cards bento grid cursor glow hover radial',
+  terminal: 'command terminal cli shell console typewriter copy snippet',
+  tilt: '3d tilt cards perspective glare holographic showcase hover',
+  flip: '3d flip cards front back reveal rotate interactive',
+  chapters: 'cinematic frame chapters story progress showcase',
+  slotpicker: 'booking appointment reservation session time slot form request',
   list: 'collection cms dynamic',
 };
 
@@ -138,7 +200,7 @@ function WidgetTiles({ group }: { group: PaletteGroup }) {
   return (
     <div class="pgrid">
       {group.items.map(([k, label]) => (
-        <button type="button" class="pitem" key={k} title={L.insertionHint(k)}
+        <button type="button" class="pitem" key={k} title={[PURPOSE[k], L.insertionHint(k)].filter(Boolean).join('\n')}
           onFocus={() => L.previewInsertion(k)}
           onMouseEnter={() => L.previewInsertion(k)}
           onBlur={() => L.previewInsertion(null)}

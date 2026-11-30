@@ -59,6 +59,11 @@ const conditionalSetup: Record<string, {
   'row:Stack on tablet': { off: n => { C.applyCols(n, [100]); }, on: n => { C.applyCols(n, [50, 50]); } },
   'column:Width (share)': { off: () => {}, on: () => {}, offParent: 'slider', onParent: 'row' },
   'column:Min basis': { off: () => {}, on: () => {}, offParent: 'slider', onParent: 'row' },
+  'quote:Alignment': { off: n => { n.css.d.position = 'absolute'; }, on: n => { delete n.css.d.position; } },
+  'image:Alignment': { off: n => { n.css.d.position = 'absolute'; }, on: n => { delete n.css.d.position; } },
+  'button:Alignment': { off: n => { n.css.d.position = 'absolute'; }, on: n => { delete n.css.d.position; } },
+  'icon:Alignment': { off: n => { n.css.d.position = 'absolute'; }, on: n => { delete n.css.d.position; } },
+  'image:Focal point': { off: n => { n.css.d['object-fit'] = 'contain'; }, on: n => { n.css.d['object-fit'] = 'cover'; } },
   'box:Direction': { off: n => { n.props.layout = 'block'; }, on: n => { n.props.layout = 'flex'; } },
   'box:Gap': { off: n => { n.props.layout = 'block'; }, on: n => { n.props.layout = 'grid'; } },
   'box:Distribute': { off: n => { n.props.layout = 'block'; }, on: n => { n.props.layout = 'flex'; } },
@@ -66,6 +71,8 @@ const conditionalSetup: Record<string, {
   'box:Wrap': { off: n => { n.props.layout = 'grid'; }, on: n => { n.props.layout = 'flex'; } },
   'box:Columns': { off: n => { n.props.layout = 'flex'; }, on: n => { n.props.layout = 'grid'; } },
   'box:HTML tag': { off: n => { n.props.link = '#target'; }, on: n => { n.props.link = ''; } },
+  'box:Filter tags': { off: () => {}, on: () => {}, offParent: 'section', onParent: 'filter' },
+  'countdown:Seconds label': { off: n => { n.props.showSeconds = 0; }, on: n => { n.props.showSeconds = 1; } },
   'image:Link label': {
     off: n => { n.props.decorative = 0; n.props.link = ''; },
     on: n => { n.props.decorative = 1; n.props.link = 'https://example.com/details'; },
@@ -79,6 +86,12 @@ const conditionalSetup: Record<string, {
   'button:Position': { off: () => {}, on: () => {}, onParent: 'column' },
   'form:Where submissions go': { off: n => { n.props.mode = 'wordpress'; }, on: n => { n.props.mode = 'external'; } },
   'form:Method': { off: n => { n.props.mode = 'wordpress'; }, on: n => { n.props.mode = 'external'; } },
+  'dockbar:Where submissions go': { off: n => { n.props.mode = 'wordpress'; }, on: n => { n.props.mode = 'external'; } },
+  'dockbar:Method': { off: n => { n.props.mode = 'wordpress'; }, on: n => { n.props.mode = 'external'; } },
+  'slotpicker:Where submissions go': { off: n => { n.props.mode = 'wordpress'; }, on: n => { n.props.mode = 'external'; } },
+  'slotpicker:Method': { off: n => { n.props.mode = 'wordpress'; }, on: n => { n.props.mode = 'external'; } },
+  'slotpicker:Most guests': { off: n => { n.props.showGuests = 0; }, on: n => { n.props.showGuests = 1; } },
+  'slotpicker:Available times': { off: n => { n.props.showTimes = 0; }, on: n => { n.props.showTimes = 1; } },
   'form:Grid columns': { off: n => { n.css.d['--f-layout'] = 'flex'; }, on: n => { n.css.d['--f-layout'] = 'grid'; } },
   'crumbs:Front page is called': { off: n => { n.props.mode = 'manual'; }, on: n => { n.props.mode = 'path'; } },
   'crumbs:Crumbs': { off: n => { n.props.mode = 'path'; }, on: n => { n.props.mode = 'manual'; } },
@@ -97,12 +110,16 @@ const conditionalSetup: Record<string, {
   },
   'table:Shading': { off: n => { n.props.zebra = 0; }, on: n => { n.props.zebra = 1; } },
   'table:Caption colour': { off: n => { n.props.caption = ''; }, on: n => { n.props.caption = 'Prices'; } },
+  'compare:Before badge': { off: n => { n.props.labels = 0; }, on: n => { n.props.labels = 1; } },
+  'compare:After badge': { off: n => { n.props.labels = 0; }, on: n => { n.props.labels = 1; } },
+  'strips:Text colour': { off: n => { n.props.captions = 0; }, on: n => { n.props.captions = 1; } },
+  'strips:Tag colour': { off: n => { n.props.captions = 0; }, on: n => { n.props.captions = 1; } },
   'shared:Size': { off: n => { n.css.d['background-image'] = ''; }, on: n => { n.css.d['background-image'] = 'url(qa.jpg)'; } },
   'shared:Position': { off: n => { n.css.d['background-image'] = ''; }, on: n => { n.css.d['background-image'] = 'url(qa.jpg)'; } },
   'shared:Repeat': { off: n => { n.css.d['background-image'] = ''; }, on: n => { n.css.d['background-image'] = 'url(qa.jpg)'; } },
 };
 
-test('all 37 conditional declarations render only in their applicable state', () => {
+test('all 54 conditional declarations render only in their applicable state', () => {
   const declarations: Array<{ owner: string; tab: 'content' | 'style'; control: Control }> = [];
   for (const [owner, def] of Object.entries(C.DEF)) {
     for (const tab of ['content', 'style'] as const)
@@ -111,7 +128,7 @@ test('all 37 conditional declarations render only in their applicable state', ()
   for (const group of C.COMMON_STYLE)
     for (const control of group.items) if (control.when) declarations.push({ owner: 'shared', tab: 'style', control });
 
-  expect(declarations).toHaveLength(37);
+  expect(declarations).toHaveLength(54);
   expect(Object.keys(conditionalSetup).sort()).toEqual(
     declarations.map(({ owner, control }) => `${owner}:${control.label}`).sort(),
   );
@@ -170,7 +187,7 @@ test('all eight shared Advanced controls render and its five CSS controls compil
   }
 });
 
-test('all 24 module renderers emit their representative authored value', () => {
+test('all 44 module renderers emit their representative authored value', () => {
   const contracts: Record<string, { expected: RegExp; configure?: (n: PcNode) => void }> = {
     section: { expected: /^<article\b/, configure: n => { n.props.tag = 'article'; } },
     row: { expected: /class="pagecraft-row / },
@@ -202,6 +219,34 @@ test('all 24 module renderers emit their representative authored value', () => {
     embed: { expected: /title="QA map"/, configure: n => { n.props.html = '<iframe src="https://example.com/qa" title="QA map"></iframe>'; } },
     icon: { expected: /aria-label="QA icon"/, configure: n => { n.props.name = 'check'; n.props.label = 'QA icon'; } },
     gallery: { expected: /alt="QA gallery image"/, configure: n => { n.props.items = [{ src: 'https://example.com/gallery.jpg', alt: 'QA gallery image', caption: 'QA caption' }]; } },
+    audio: { expected: /QA episode/, configure: n => { n.props.src = 'https://example.com/qa.mp3'; n.props.title = 'QA episode'; } },
+    countdown: { expected: /data-countdown="2035-06-15T18:00:00Z"/, configure: n => { n.props.target = '2035-06-15T18:00:00Z'; } },
+    marquee: { expected: /QA marquee item/, configure: n => { n.children = [C.N('heading', { text: 'QA marquee item' })]; } },
+    filter: { expected: /data-filter-tag="QA tag"/, configure: n => { n.children = [C.N('box', { tags: 'QA tag' })]; } },
+    compare: { expected: /data-compare/, configure: n => { n.props.beforeSrc = 'https://example.com/a.jpg'; n.props.afterSrc = 'https://example.com/b.jpg'; } },
+    timeline: { expected: /QA milestone/, configure: n => { n.props.items = [{ tag: 'Step 1', title: 'QA milestone', detail: 'Details' }]; } },
+    progress: { expected: /<progress[^>]+value="82"/, configure: n => { n.props.items = [{ label: 'QA progress', value: '82', unit: '%' }]; } },
+    hotspot: { expected: /popovertarget="/, configure: n => { n.props.src = 'https://example.com/diagram.jpg'; n.props.items = [{ label: '01', title: 'QA pin', detail: 'Detail', x: '40', y: '60' }]; } },
+    strips: { expected: /data-strips/, configure: n => { n.props.items = [{ src: 'https://example.com/a.jpg', alt: 'QA strip', title: 'QA strip', detail: 'Detail' }]; } },
+    switcher: { expected: /data-switcher/, configure: n => { n.props.items = [{ label: 'QA stage', meta: '10 min', title: 'QA stage title', detail: 'Stage detail', src: 'https://example.com/s.jpg', alt: 'Stage photo' }]; } },
+    exhibit: { expected: /data-exhibit/, configure: n => { n.props.items = [{ title: 'QA exhibit', location: 'Portland', scope: '2.4 ac', year: '2025', src: 'https://example.com/e.jpg', alt: 'Exhibit preview' }]; } },
+    scrolly: { expected: /data-scrolly/, configure: n => { n.props.items = [{ title: 'QA step', detail: 'Step detail', fact: '82 mm/hr', src: 'https://example.com/sc.jpg', alt: 'Step visual' }]; } },
+    clocks: { expected: /data-clocks/, configure: n => { n.props.items = [{ city: 'Munich', tz: 'Europe/Berlin', address: 'Maximilianstr. 35a', phone: '+49 89 555 010', href: 'https://example.com/map', linkLabel: 'Maps', src: 'https://example.com/ofc.jpg', alt: 'Munich chambers' }]; } },
+    roster: { expected: /data-roster/, configure: n => { n.props.items = [{ name: 'Claire Mercer', role: 'Partner', seat: 'DC', credential: 'USPTO', quote: 'Trial first.', src: 'https://example.com/p.jpg', alt: 'Claire' }]; } },
+    tiers: { expected: /data-tiers/, configure: n => { n.props.items = [{ tierName: 'Retainer', priceUsd: '$6,400', priceEur: '€5,800', priceGbp: '£4,950', period: '/mo', summary: 'Counsel', features: 'Partner access', ctaText: 'Engage', href: 'https://example.com/go', featured: 1 }]; } },
+    qapills: { expected: /data-qapills/, configure: n => { n.props.items = [{ q: 'Question?', a: 'Answer.', note: 'Rule 1.7' }]; } },
+    dockbar: { expected: /QA dock field/, configure: n => { n.props.fields = [{ type: 'text', label: 'QA dock field', name: 'qa' }]; } },
+    arches: { expected: /data-arches/, configure: n => { n.props.items = [{ src: 'https://example.com/a1.jpg', alt: 'Arch 1' }]; } },
+    chapters: { expected: /data-chapters/, configure: n => { n.props.chapters = [{ chapterTitle: 'Ch 1', chapterSub: 'Sub', overlayText: 'Note', src: 'https://example.com/c1.jpg', alt: 'Ch 1' }]; } },
+    slotpicker: { expected: /data-slotpicker/, configure: n => { n.props.passes = [{ passName: 'Circuit', passMeta: '90m', unitPrice: '95' }]; } },
+    reel: { expected: /data-reel/, configure: n => { n.props.reels = [{ title: 'QA reel', src: 'https://example.com/r1.jpg', alt: 'QA reel' }]; } },
+    grow: { expected: /data-grow/, configure: n => { n.props.cards = [{ title: 'QA card', subtitle: 'Series', src: 'https://example.com/g1.jpg', alt: 'QA card' }]; } },
+    deck: { expected: /data-deck/, configure: n => { n.props.deckCards = [{ tag: '01', title: 'QA deck', src: 'https://example.com/d1.jpg', alt: 'QA deck' }]; } },
+    metrics: { expected: /data-metrics/, configure: n => { n.props.stats = [{ value: '99', suffix: '%', label: 'QA metric' }]; } },
+    spotlight: { expected: /data-spotlight/, configure: n => { n.props.tiles = [{ tag: 'QA', title: 'QA spot', detail: 'Detail' }]; } },
+    terminal: { expected: /data-terminal/, configure: n => { n.props.commands = [{ label: 'Run', cmd: 'npm test', output: '✓ OK' }]; } },
+    tilt: { expected: /data-tilt/, configure: n => { n.props.tiltCards = [{ tag: '01', title: 'QA tilt', detail: 'Detail', src: 'https://example.com/t1.jpg', alt: 'QA tilt' }]; } },
+    flip: { expected: /data-flip/, configure: n => { n.props.flipCards = [{ tag: '01', title: 'QA flip', backTitle: 'Back', detail: 'Detail', src: 'https://example.com/f1.jpg', alt: 'QA flip' }]; } },
   };
   expect(Object.keys(contracts).sort()).toEqual(Object.keys(C.DEF).sort());
   for (const [type, contract] of Object.entries(contracts)) {
@@ -266,10 +311,12 @@ test('every primitive property declaration survives edit, Undo, Redo and documen
   for (const control of advControls(C.N('heading')))
     if (control.k && primitivePropertyKinds.has(control.t)) declarations.push({ owner: 'heading', control });
 
-  expect(declarations).toHaveLength(85);
+  expect(declarations).toHaveLength(192);
   for (const { owner, control } of declarations) {
-    const n = place(owner);
+    const setup = conditionalSetup[`${owner}:${control.label}`];
+    const n = place(owner, setup?.onParent);
     makeApplicable(owner, n, control);
+    setup?.on(n);
     expect(!control.when || control.when(n), `${owner}:${control.label} fixture`).toBe(true);
     const before = C.propVal(n, control.k);
     const requested = propertyValue(control, n, before);
@@ -302,7 +349,7 @@ function cssValue(c: Control, n: PcNode, before: unknown) {
   return 'initial';
 }
 
-test('all 156 CSS declarations compile and share the same Undo/save model', () => {
+test('all 197 CSS declarations compile and share the same Undo/save model', () => {
   const declarations: Array<{ owner: string; control: Control }> = [];
   for (const [owner, def] of Object.entries(C.DEF))
     for (const control of [...def.controls.content, ...def.controls.style])
@@ -312,7 +359,7 @@ test('all 156 CSS declarations compile and share the same Undo/save model', () =
   for (const control of advControls(C.N('heading')))
     if (control.c) declarations.push({ owner: 'heading', control });
 
-  expect(declarations).toHaveLength(156);
+  expect(declarations).toHaveLength(330);
   for (const { owner, control } of declarations) {
     const type = owner === 'shared' ? 'section' : owner;
     const setup = conditionalSetup[`${owner}:${control.label}`];
